@@ -132,10 +132,10 @@ export const EVENTS = [
     show: "core",
     apps: ["mubeat", "muniverse"],
     episode: "2026-12-05T15:15:00+09:00",
-    prevote: null, // il poster non dà ancora la finestra: aggiungila quando esce
+    prevote: { start: "2026-12-01T18:00:00+09:00", end: "2026-12-03T11:00:00+09:00" },
     liveVote: true,
     confirmed: true,
-    voteUrl: { mubeat: "", muniverse: "" },
+    voteUrl: { mubeat: "https://mubeat.applink.info/fjjjaOjk1g", muniverse: "https://www.muniverse.io/votes" },
   },
   {
     id: "inki-06",
