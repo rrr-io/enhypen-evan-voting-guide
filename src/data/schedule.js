@@ -147,6 +147,20 @@ export const EVENTS = [
     confirmed: true,
     voteUrl: "",
   },
+  {
+    id: "kpop-07",
+    show: "kpop",
+    apps: ["mubeat"],
+    episode: "2026-12-07T18:00:00+09:00",
+    prevote: { start: "2026-12-03T12:00:00+09:00", end: "2026-12-05T12:00:00+09:00" },
+    liveVote: true,
+    confirmed: true,
+    voteUrl: "https://mubeat.applink.info/v4BjhX4niT",
+    note: {
+      it: "Il pre-vote serve a entrare nei primi due in classifica; il voto durante la diretta decide chi dei due vince, con un massimo di 50 voti a persona.",
+      en: "The pre-vote decides who makes the top two; the live vote during the broadcast picks the winner between them, with up to 50 votes per person.",
+    },
+  },
 
   /* Votazione fuori classifica, per esempio lo Stage M Pick di Muniverse o
      l'Hot Stage di Higher: stessa struttura, con l'etichetta cambiata e la
