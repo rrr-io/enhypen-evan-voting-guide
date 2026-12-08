@@ -150,6 +150,12 @@ iPhone aggiornato funziona.
 
 ## La cornice adattiva
 
+In fondo c'è solo la firma ENHYPEN ITALIA. Il `drawFooter` condiviso con il
+sito stampa sopra anche l'indirizzo del dominio: su un post da condividere non
+serve, quindi questo modulo ha una firma sua e lascia intatto quello usato
+dalle card della guida voting.
+
+
 Tre modi, per foto e video:
 
 - **Cornice adattiva** (predefinito) — il media prende tutta la larghezza utile

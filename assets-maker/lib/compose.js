@@ -114,24 +114,6 @@ export async function composeYouTube(
 
     ctx.drawImage(image, x, y, w, h);
 
-    // bottone play, per far capire che è un video
-    const r = Math.min(w, h) * 0.13;
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,.55)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#FFFFFF";
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.33, cy - r * 0.48);
-    ctx.lineTo(cx + r * 0.52, cy);
-    ctx.lineTo(cx - r * 0.33, cy + r * 0.48);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
     if (titleLines.length) {
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";

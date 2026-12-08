@@ -14,7 +14,6 @@ import {
   THEME,
   FORMATS,
   background,
-  drawFooter,
   loadImage,
   tracked,
   waitForFonts,
@@ -152,6 +151,16 @@ function scrim(ctx, f, y, h, from) {
   ctx.fillRect(f.frame, y, f.w - f.frame * 2, h);
 }
 
+/* Solo la firma. Il drawFooter del sito stampa sopra anche l'indirizzo del
+   dominio, che su un post da condividere non serve: lì resta com'è, qui no. */
+function signature(ctx, f) {
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = THEME.red;
+  ctx.font = `700 ${f.eyebrow}px 'JetBrains Mono', monospace`;
+  tracked(ctx, "ENHYPEN ITALIA", f.w / 2, f.h - f.pad * 0.7, f.eyebrow * 0.5);
+}
+
 export function paintChrome(ctx, f, box, { logo, logoH, eyebrow = "" } = {}) {
   if (box.overlay) {
     scrim(ctx, f, f.frame, f.logoTop + logoH + f.blockGap * 0.6, "top");
@@ -171,7 +180,7 @@ export function paintChrome(ctx, f, box, { logo, logoH, eyebrow = "" } = {}) {
       f.eyebrow * 0.34
     );
   }
-  drawFooter(ctx, f);
+  signature(ctx, f);
 }
 
 export function clipTo(ctx, box) {
