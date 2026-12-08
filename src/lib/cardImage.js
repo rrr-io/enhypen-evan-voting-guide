@@ -634,3 +634,7 @@ export function downloadCanvas(canvas, name) {
 }
 
 export { startOfDay };
+
+/* Pezzi del template riusati dal modulo make-assets (assets-maker/):
+   stessa cornice, stessi fiorellini, stesso piede, una sola fonte per l'aspetto. */
+export { background, drawHeader, drawFooter, drawTitle, roundRect, loadImage, tracked };

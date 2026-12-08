@@ -29,3 +29,13 @@ jobs:
           rsync -avz --delete \
             -e "ssh -i ~/.ssh/id_ed25519" \
             dist/ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/voting-guide/"
+
+      # secondo sito dalla stessa repo: il modulo immagini.
+      # Si ricostruisce dist/ da capo, quindi va dopo il caricamento del primo.
+      - run: npm run build:assets
+
+      - name: make-assets upload
+        run: |
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/id_ed25519" \
+            dist/ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/srv/make-assets/"

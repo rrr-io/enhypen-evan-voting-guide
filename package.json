@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:solo": "vite build --mode solo",
-    "preview:solo": "vite preview --mode solo"
+    "preview:solo": "vite preview --mode solo",
+    "build:assets": "vite build --mode assets",
+    "dev:assets": "vite --mode assets",
+    "preview:assets": "vite preview --mode assets"
   },
   "dependencies": {
     "react": "^18.3.1",
