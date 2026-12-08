@@ -1,20 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import PhotoPosts from "./PhotoPosts";
 import YouTubeStory from "./YouTubeStory";
 
+/* Il video porta con sé mediabunny, mezzo megabyte di codec: si carica solo
+   quando si apre quella scheda, non all'apertura della pagina. */
+const VideoPosts = lazy(() => import("./VideoPosts"));
+
 const TABS = [
   { id: "foto", label: "Post da foto" },
+  { id: "video", label: "Post da video" },
   { id: "youtube", label: "Storia da YouTube" },
 ];
 
 export default function App() {
-  const [tab, setTab] = useState(() =>
-    window.location.hash.replace("#", "") === "youtube" ? "youtube" : "foto"
-  );
+  const read = () => {
+    const h = window.location.hash.replace("#", "");
+    return TABS.some((t) => t.id === h) ? h : "foto";
+  };
+  const [tab, setTab] = useState(read);
 
   useEffect(() => {
-    const onHash = () =>
-      setTab(window.location.hash.replace("#", "") === "youtube" ? "youtube" : "foto");
+    const onHash = () => setTab(read());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -53,7 +59,13 @@ export default function App() {
         ))}
       </nav>
 
-      {tab === "foto" ? <PhotoPosts /> : <YouTubeStory />}
+      {tab === "foto" && <PhotoPosts />}
+      {tab === "video" && (
+        <Suspense fallback={<p className="state">Carico gli strumenti video…</p>}>
+          <VideoPosts />
+        </Suspense>
+      )}
+      {tab === "youtube" && <YouTubeStory />}
 
       <footer className="credit">coded by rio</footer>
     </main>

@@ -1,0 +1,215 @@
+import { useRef, useState } from "react";
+import { MODES, SCALES } from "./lib/frame";
+import { composeVideo, previewFrame, outputSize, bitrateFor, MAX_WIDTH } from "./lib/video";
+import { saveAll } from "./lib/save";
+
+/* Un video dentro il template. La misura d'uscita la detta il video. */
+
+export default function VideoPosts() {
+  const [file, setFile] = useState(null);
+  const [info, setInfo] = useState(null);
+  const [format, setFormat] = useState("story");
+  const [maxWidth, setMaxWidth] = useState(1080);
+  const [mode, setMode] = useState("adatta");
+  const [eyebrow, setEyebrow] = useState("");
+  const [progress, setProgress] = useState(null);
+  const [result, setResult] = useState(null);
+  const [note, setNote] = useState("");
+  const canvasRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const pick = async (list) => {
+    const f = [...list].find((x) => x.type.startsWith("video/"));
+    if (!f) return;
+    setFile(f);
+    setResult(null);
+    setNote("");
+    try {
+      const got = await previewFrame(canvasRef.current, f, { format, maxWidth, mode, eyebrow });
+      setInfo(got);
+    } catch (err) {
+      setNote(`Non riesco ad aprire il video: ${err.message}`);
+      setInfo(null);
+    }
+  };
+
+  const repaint = async (next = {}) => {
+    if (!file) return;
+    const opts = { format, maxWidth, mode, eyebrow, ...next };
+    try {
+      setInfo(await previewFrame(canvasRef.current, file, opts));
+    } catch (err) {
+      setNote(err.message);
+    }
+  };
+
+  const set = (setter, key) => (v) => {
+    setter(v);
+    repaint({ [key]: v });
+  };
+
+  const run = async () => {
+    if (!file) return;
+    setProgress(0);
+    setNote("");
+    setResult(null);
+    try {
+      const out = await composeVideo(file, { format, maxWidth, mode, eyebrow }, setProgress);
+      setResult(out);
+      setNote(
+        `${out.width}×${out.height}, ${out.frames} fotogrammi, ${Math.round(
+          out.bitrate / 1e6
+        )} Mbps, audio ${out.audio}.`
+      );
+    } catch (err) {
+      setNote(
+        `Non è riuscito: ${err.message}. Se il browser è vecchio può non avere WebCodecs: ` +
+          `serve Chrome, Edge, o Safari 26 in su.`
+      );
+    }
+    setProgress(null);
+  };
+
+  const save = async () => {
+    if (!result) return;
+    await saveAll([result.file], "enhypenitalia-video");
+  };
+
+  const src = info?.source;
+  const shrink = info?.videoScale ?? 1;
+
+  return (
+    <section className="panel">
+      <div
+        className="drop"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          pick(e.dataTransfer.files);
+        }}
+        onClick={() => inputRef.current?.click()}
+        role="button"
+        tabIndex={0}
+      >
+        <strong>{file ? file.name : "Scegli un video"}</strong>
+        <span>
+          o trascinalo qui · la cornice si adatta al video, non il contrario
+        </span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="video/*"
+          hidden
+          onChange={(e) => {
+            pick(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      <div className="controls">
+        <Row label="Formato">
+          <Chips
+            value={format}
+            onChange={set(setFormat, "format")}
+            options={[
+              ["story", "Storia 9:16"],
+              ["post", "Post 4:5"],
+            ]}
+          />
+        </Row>
+        <Row label="Cornice">
+          <Chips
+            value={mode}
+            onChange={set(setMode, "mode")}
+            options={MODES.map((m) => [m.id, m.label])}
+          />
+        </Row>
+        <Row label="Larghezza max">
+          <Chips
+            value={maxWidth}
+            onChange={set(setMaxWidth, "maxWidth")}
+            options={SCALES.map((s) => [MAX_WIDTH[s.k], s.label])}
+          />
+        </Row>
+        <Row label="Scritta sopra">
+          <input
+            className="text"
+            type="text"
+            value={eyebrow}
+            placeholder="facoltativa"
+            maxLength={40}
+            onChange={(e) => {
+              setEyebrow(e.target.value);
+              repaint({ eyebrow: e.target.value });
+            }}
+          />
+        </Row>
+      </div>
+
+      {src && (
+        <p className="state">
+          Sorgente {src.width}×{src.height} · uscita {info.width}×{info.height} · il video
+          occupa {info.media.w}×{info.media.h}{" "}
+          {shrink >= 0.98
+            ? "(resta alla sua misura)"
+            : `(ridotto al ${Math.round(shrink * 100)}%)`}{" "}
+          · {Math.round(bitrateFor(info.width, info.height) / 1e6)} Mbps
+        </p>
+      )}
+
+      <div className="grid grid-one" style={{ display: file ? undefined : "none" }}>
+        <figure className="card">
+          <canvas ref={canvasRef} />
+          <figcaption className="warn" style={{ color: "var(--muted)" }}>
+            Primo fotogramma, per vedere come cade la cornice.
+          </figcaption>
+        </figure>
+      </div>
+
+      {progress !== null && (
+        <div className="bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
+          <span style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+      )}
+
+      <div className="actions">
+        <button className="go" onClick={run} disabled={!file || progress !== null}>
+          {progress !== null ? `Codifico… ${Math.round(progress * 100)}%` : "Componi il video"}
+        </button>
+        {result && (
+          <button className="go" onClick={save}>
+            Salva il video
+          </button>
+        )}
+      </div>
+      {note && <p className="note">{note}</p>}
+    </section>
+  );
+}
+
+function Row({ label, children }) {
+  return (
+    <div className="row">
+      <span className="row-label">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function Chips({ value, onChange, options }) {
+  return (
+    <div className="chips">
+      {options.map(([v, label]) => (
+        <button
+          key={String(v)}
+          className={`chip ${value === v ? "chip-on" : ""}`}
+          aria-pressed={value === v}
+          onClick={() => onChange(v)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}

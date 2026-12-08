@@ -31,14 +31,22 @@ export async function composePhoto(
   ctx.imageSmoothingQuality = "high";
 
   await waitForFonts();
-  const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode });
+  const aspect = image ? image.width / image.height : 1;
+  const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode, aspect });
 
   if (image) {
     const box = tpl.media;
-    const r = fit === FITS.contain ? containRect(image, box) : coverRect(image, box);
+    /* Con la cornice adattiva il riquadro ha già le proporzioni della foto,
+       quindi la si appoggia dentro senza tagliare niente. */
+    const r =
+      mode === "adatta"
+        ? box
+        : fit === FITS.contain
+        ? containRect(image, box)
+        : coverRect(image, box);
     ctx.save();
     tpl.clip();
-    if (fit === FITS.contain) {
+    if (fit === FITS.contain && mode !== "adatta") {
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(box.x, box.y, box.w, box.h);
     }

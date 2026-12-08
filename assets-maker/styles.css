@@ -364,3 +364,19 @@ h1 {
     grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
   }
 }
+
+/* ---- barra di avanzamento della codifica ---- */
+.bar {
+  margin: 20px 0 0;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transition: width 0.2s linear;
+}

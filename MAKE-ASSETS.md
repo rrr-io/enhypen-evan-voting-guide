@@ -13,6 +13,9 @@ usa la pagina.
 e ne esce un post. L'area della foto è identica su tutte, quindi i post di una
 sequenza sono allineati fra loro. Poi **un solo pulsante salva tutto**.
 
+**Post da video.** Un video dentro il template, con la cornice che si adatta
+a lui invece del contrario. Esce un MP4 pronto da caricare.
+
 **Storia da YouTube.** Incolli il link, la miniatura del video entra nella
 storia con il bottone play e, se vuoi, il titolo sotto.
 
@@ -111,11 +114,56 @@ telefono fa esattamente quello che serve:
   `lib/save.js`, senza compressione e senza librerie, perché i JPEG sono già
   compressi.
 
-## Da decidere
+## Sui video
 
-I **video** non ci sono ancora. Comporli dentro il template nel browser
-significa ricodificarli: con WebCodecs ad alto bitrate la perdita non si
-distingue, e comunque Instagram ricomprime più di noi, ma restano due cose
-vere — la cornice rimpicciolisce il video (succede anche montandolo a mano), e
-l'HDR dell'iPhone diventa SDR. Il motore di composizione è già pronto per
-riceverli, manca solo la decisione su come.
+Il video viene decodificato fotogramma per fotogramma, composto sul canvas
+insieme al template e ricodificato in MP4/H.264. Tutto con WebCodecs, quindi
+lavora il codificatore del sistema: è più veloce del tempo reale e non perde
+fotogrammi come farebbe una registrazione dal vivo. La libreria è
+[mediabunny](https://mediabunny.dev), che fa da lettore, decodificatore,
+codificatore e muxer: è l'unica dipendenza aggiunta al progetto, e sta solo in
+questo modulo.
+
+Cosa fa per non rovinare il video:
+
+- **La misura d'uscita la detta il video, non il template.** Un 1080×1920 esce
+  1080×1920 con la cornice adattata intorno. La riga di stato dice sempre
+  quanto occupa davvero il video e se viene ridotto: un verticale sta al 98%,
+  cioè alla sua misura.
+- **Bitrate 12 Mbps** a 1080×1920, in proporzione per le altre misure.
+  Instagram ricomprime comunque intorno ai 3,5–5 Mbps, quindi questo passaggio
+  sparisce dentro il suo.
+- **L'audio non viene ricodificato**: i pacchetti vengono copiati di peso. Ho
+  verificato confrontando i campioni decodificati prima e dopo, sono identici
+  byte per byte.
+- **Lo sfondo si dipinge una volta sola**, in due strati che poi si incollano
+  su ogni fotogramma: disegnare i fiorellini mille volte sarebbe tempo buttato.
+
+Quello che resta vero comunque: un **16:9 dentro una storia 9:16** si riduce al
+55%, perché una storia è larga 1080 e il video ne aveva 1920. Non è la
+ricodifica, è la geometria: succede uguale montandolo a mano. Mettere la
+larghezza massima a 1440 lo porta al 74%. E l'**HDR dell'iPhone** diventa SDR,
+quindi le riprese molto luminose perdono un po' di brillantezza.
+
+Serve un browser con WebCodecs: Chrome ed Edge da anni, Safari dalla 26. Su un
+iPhone aggiornato funziona.
+
+## La cornice adattiva
+
+Tre modi, per foto e video:
+
+- **Cornice adattiva** (predefinito) — il media prende tutta la larghezza utile
+  e la cornice si sistema in quel che resta. Se avanza spazio, logo e firma
+  stanno nelle fasce sopra e sotto, con i fiorellini; se non avanza, il media
+  arriva al bordo rosso e logo e firma gli finiscono sopra con un velo. In
+  nessuno dei due casi il media viene rimpicciolito per fare posto ai margini.
+- **Cornice fissa** — il riquadro è sempre lo stesso, identico su tutte le
+  card. Serve quando i post di una sequenza devono essere allineati fra loro.
+- **A tutto schermo** — il media riempie tutto fino al bordo, tagliando quel
+  che avanza.
+
+## Peso della pagina
+
+Il modulo si apre con 170 kB (56 kB compressi). I mezzo megabyte di mediabunny
+arrivano solo quando si apre la scheda dei video. La guida di voting non è
+toccata: resta la build che era, mediabunny non ci entra.

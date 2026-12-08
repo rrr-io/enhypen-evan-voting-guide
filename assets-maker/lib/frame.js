@@ -3,9 +3,12 @@
    Cornice, fiorellini, logo e firma vengono da src/lib/cardImage.js: se un
    giorno cambia il template lì, cambia anche qui, non ci sono due copie.
 
-   Qui si aggiunge solo quello che serve a questo modulo: ridimensionare il
-   template a una risoluzione più alta, e ricavare l'area in cui mettere la
-   foto. */
+   Qui si aggiunge quello che serve a questo modulo:
+     - ridimensionare il template a una risoluzione più alta
+     - calcolare dove va il media, con una modalità che adatta la cornice
+       intorno a lui invece di rimpicciolirlo per farlo stare nei margini
+     - disegnare sfondo e cornice separatamente, perché nel video lo sfondo
+       si dipinge una volta sola e non per ognuno dei mille fotogrammi. */
 
 import {
   THEME,
@@ -22,10 +25,16 @@ export { THEME, FORMATS, waitForFonts, loadImage };
 export const assetUrl = (p) => `${import.meta.env.BASE_URL}${p}`;
 
 /* Quante volte 1080 di larghezza. Instagram non usa più di 1440 px in
-   larghezza per il feed, quindi oltre 1.33 si occupa spazio per niente. */
+   larghezza per il feed, quindi oltre si occupa spazio per niente. */
 export const SCALES = [
   { id: "1", k: 1, label: "1080 px" },
   { id: "1.33", k: 4 / 3, label: "1440 px" },
+];
+
+export const MODES = [
+  { id: "adatta", label: "Cornice adattiva" },
+  { id: "cornice", label: "Cornice fissa" },
+  { id: "pieno", label: "A tutto schermo" },
 ];
 
 /* Le misure del template sono in pixel su base 1080: per disegnare più grande
@@ -41,7 +50,6 @@ export function scaleFormat(f, k) {
   return out;
 }
 
-/* Copre il riquadro ritagliando quel che avanza, senza mai deformare. */
 export function coverRect(img, box) {
   const s = Math.max(box.w / img.width, box.h / img.height);
   const w = img.width * s;
@@ -49,7 +57,6 @@ export function coverRect(img, box) {
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, scale: s };
 }
 
-/* Entra tutta dentro il riquadro, lasciando margine dove serve. */
 export function containRect(img, box) {
   const s = Math.min(box.w / img.width, box.h / img.height);
   const w = img.width * s;
@@ -59,6 +66,10 @@ export function containRect(img, box) {
 
 function roundedPath(ctx, x, y, w, h, r) {
   ctx.beginPath();
+  if (!r) {
+    ctx.rect(x, y, w, h);
+    return;
+  }
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
   ctx.arcTo(x + w, y + h, x, y + h, r);
@@ -67,81 +78,123 @@ function roundedPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/* Velo chiaro dietro al logo e alla firma, per quando la foto arriva fino al
+/* ---- geometria ----
+
+   Dove finisce il media, e se logo e firma gli stanno sopra o accanto.
+
+   "adatta" è la modalità pensata per i video: il media prende tutta la
+   larghezza utile, e la cornice si sistema in quel che resta. Se avanza
+   abbastanza spazio sopra e sotto, logo e firma ci vanno dentro e il video
+   resta pulito; se non avanza, il media arriva al bordo e logo e firma gli
+   finiscono sopra con un velo. In nessuno dei due casi il video viene
+   rimpicciolito per fare posto ai margini. */
+export function layout(f, { mode = "cornice", aspect = 1, logoH = 0 } = {}) {
+  const innerX = f.frame;
+  const innerW = f.w - f.frame * 2;
+  const innerY = f.frame;
+  const innerH = f.h - f.frame * 2;
+
+  if (mode === "pieno") {
+    return { x: innerX, y: innerY, w: innerW, h: innerH, radius: 0, overlay: true };
+  }
+
+  if (mode === "adatta") {
+    const w = innerW;
+    const h = Math.min(w / aspect, innerH);
+    const spare = innerH - h;
+    const needTop = f.logoTop - f.frame + logoH + f.blockGap * 0.5;
+    const needBottom = f.pad * 1.15;
+
+    if (spare >= needTop + needBottom) {
+      const extra = (spare - needTop - needBottom) / 2;
+      return {
+        x: innerX,
+        y: innerY + needTop + extra,
+        w,
+        h,
+        radius: f.pad * 0.12,
+        overlay: false,
+      };
+    }
+    return { x: innerX, y: innerY + spare / 2, w, h, radius: 0, overlay: true };
+  }
+
+  // "cornice": riquadro fisso dentro i margini, uguale su tutte le card
+  const top = f.logoTop + logoH + f.blockGap * 0.7;
+  const bottom = f.h - f.pad * 1.5;
+  return {
+    x: f.pad,
+    y: top,
+    w: f.w - f.pad * 2,
+    h: bottom - top,
+    radius: f.pad * 0.16,
+    overlay: false,
+  };
+}
+
+/* ---- disegno ---- */
+
+export function paintBackground(ctx, f, seed = 0) {
+  background(ctx, f, seed);
+}
+
+/* Velo chiaro dietro al logo e alla firma, per quando il media arriva fino al
    bordo e il rosso non si leggerebbe. */
 function scrim(ctx, f, y, h, from) {
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  const stops = from === "top" ? [0, 1] : [1, 0];
-  g.addColorStop(stops[0], "rgba(255,255,255,.92)");
-  g.addColorStop(stops[1], "rgba(255,255,255,0)");
+  /* Tre fermate invece di due: il bianco resta pieno dove stanno logo e
+     firma e sfuma dopo, altrimenti su un'immagine satura non si leggono. */
+  const at = (t) => (from === "top" ? t : 1 - t);
+  g.addColorStop(at(0), "rgba(255,255,255,.97)");
+  g.addColorStop(at(0.55), "rgba(255,255,255,.80)");
+  g.addColorStop(at(1), "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(f.frame, y, f.w - f.frame * 2, h);
 }
 
-/* Disegna cornice, logo e firma, e torna il riquadro in cui va la foto.
-
-   mode "cornice": la foto sta dentro i margini, su sfondo a fiorellini.
-   mode "pieno":   la foto arriva fino al bordo rosso e logo e firma le stanno
-                   sopra. È il modo che conserva più pixel, perché la foto non
-                   viene rimpicciolita per far posto ai margini. */
-export async function drawTemplate(ctx, f, { seed = 0, eyebrow = "", mode = "cornice" } = {}) {
-  background(ctx, f, seed);
-
-  const logo = await loadImage(assetUrl("icons/enitalia.png"));
-  const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
-
-  let media;
-  if (mode === "pieno") {
-    media = {
-      x: f.frame,
-      y: f.frame,
-      w: f.w - f.frame * 2,
-      h: f.h - f.frame * 2,
-      radius: 0,
-      overlay: true,
-    };
-  } else {
-    const top = f.logoTop + logoH + (eyebrow ? f.eyebrow * 2.4 : 0) + f.blockGap * 0.7;
-    const bottom = f.h - f.pad * 1.5;
-    media = {
-      x: f.pad,
-      y: top,
-      w: f.w - f.pad * 2,
-      h: bottom - top,
-      radius: f.pad * 0.16,
-      overlay: false,
-    };
+export function paintChrome(ctx, f, box, { logo, logoH, eyebrow = "" } = {}) {
+  if (box.overlay) {
+    scrim(ctx, f, f.frame, f.logoTop + logoH + f.blockGap * 0.6, "top");
+    scrim(ctx, f, f.h - f.pad * 1.9, f.pad * 1.9 - f.frame, "bottom");
   }
+  if (logo) ctx.drawImage(logo, (f.w - f.logoW) / 2, f.logoTop, f.logoW, logoH);
+  if (eyebrow) {
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = THEME.muted;
+    ctx.font = `400 ${f.eyebrow}px 'JetBrains Mono', monospace`;
+    tracked(
+      ctx,
+      eyebrow.toUpperCase(),
+      f.w / 2,
+      f.logoTop + logoH + f.eyebrow * 1.7,
+      f.eyebrow * 0.34
+    );
+  }
+  drawFooter(ctx, f);
+}
+
+export function clipTo(ctx, box) {
+  roundedPath(ctx, box.x, box.y, box.w, box.h, box.radius);
+  ctx.clip();
+}
+
+export async function enItaliaLogo() {
+  return loadImage(assetUrl("icons/enitalia.png"));
+}
+
+/* Comodità per chi disegna una card sola: sfondo, geometria e cornice
+   insieme, con il disegno della cornice rimandato a dopo il media. */
+export async function drawTemplate(ctx, f, { seed = 0, eyebrow = "", mode = "cornice", aspect = 1 } = {}) {
+  const logo = await enItaliaLogo();
+  const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
+  const box = layout(f, { mode, aspect, logoH });
+
+  paintBackground(ctx, f, seed);
 
   return {
-    media,
-    /* Il contorno si disegna dopo la foto, altrimenti ci finisce sotto. */
-    finish() {
-      if (media.overlay) {
-        scrim(ctx, f, f.frame, f.logoTop + logoH + f.blockGap * 0.6, "top");
-        scrim(ctx, f, f.h - f.pad * 1.9, f.pad * 1.9 - f.frame, "bottom");
-      }
-      if (logo) ctx.drawImage(logo, (f.w - f.logoW) / 2, f.logoTop, f.logoW, logoH);
-      if (eyebrow) {
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillStyle = THEME.muted;
-        ctx.font = `400 ${f.eyebrow}px 'JetBrains Mono', monospace`;
-        tracked(
-          ctx,
-          eyebrow.toUpperCase(),
-          f.w / 2,
-          f.logoTop + logoH + f.eyebrow * 1.7,
-          f.eyebrow * 0.34
-        );
-      }
-      drawFooter(ctx, f);
-    },
-    /* Ritaglia sull'area della foto, per gli angoli smussati. */
-    clip() {
-      if (media.radius) roundedPath(ctx, media.x, media.y, media.w, media.h, media.radius);
-      else ctx.rect(media.x, media.y, media.w, media.h);
-      ctx.clip();
-    },
+    media: box,
+    finish: () => paintChrome(ctx, f, box, { logo, logoH, eyebrow }),
+    clip: () => clipTo(ctx, box),
   };
 }

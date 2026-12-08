@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { composePhoto, canvasToFile, readImage, sourceQuality, FITS } from "./lib/compose";
-import { FORMATS, SCALES } from "./lib/frame";
+import { FORMATS, SCALES, MODES } from "./lib/frame";
 import { saveAll, canShareFiles } from "./lib/save";
 
 /* Carichi N foto, escono N post con lo stesso template e la stessa inquadratura,
@@ -13,7 +13,7 @@ export default function PhotoPosts() {
   const [format, setFormat] = useState("post");
   const [scale, setScale] = useState(SCALES[1].k);
   const [fit, setFit] = useState(FITS.cover);
-  const [mode, setMode] = useState("cornice");
+  const [mode, setMode] = useState("adatta");
   const [eyebrow, setEyebrow] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -137,10 +137,7 @@ export default function PhotoPosts() {
           <Chips
             value={mode}
             onChange={setMode}
-            options={[
-              ["cornice", "Con cornice"],
-              ["pieno", "A tutto schermo"],
-            ]}
+            options={MODES.map((m) => [m.id, m.label])}
           />
         </Row>
         <Row label="Scritta sopra">
