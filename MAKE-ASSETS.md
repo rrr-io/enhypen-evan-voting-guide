@@ -17,7 +17,11 @@ sequenza sono allineati fra loro. Poi **un solo pulsante salva tutto**.
 a lui invece del contrario. Esce un MP4 pronto da caricare.
 
 **Storia da YouTube.** Incolli il link, la miniatura del video entra nella
-storia con il bottone play e, se vuoi, il titolo sotto.
+storia con, se vuoi, il titolo sotto.
+
+**Foto da X.** Incolli il link di un post e scarichi le sue foto alla
+risoluzione originale, tutte insieme in galleria. Si possono escludere quelle
+che non servono toccandole.
 
 ## Come si deploya
 
@@ -64,7 +68,7 @@ make-assets.enhypenitalia.com {
 poi `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 Il DNS non si tocca, ci pensa il wildcard.
 
-## Perché serve quel proxy
+## Il proxy per YouTube
 
 I server delle miniature di YouTube non mandano l'intestazione
 `Access-Control-Allow-Origin`. Un'immagine caricata da un altro dominio senza
@@ -84,6 +88,52 @@ curl -I https://make-assets.enhypenitalia.com/yt-thumb/dQw4w9WgXcQ/maxresdefault
 ```
 
 Deve rispondere `200` con `content-type: image/jpeg`.
+
+## Il proxy per X
+
+Stesso motivo del proxy di YouTube, moltiplicato per due. Per le foto di un
+post servono due cose dai server di X, e nessuna delle due è prendibile
+direttamente dal browser:
+
+- l'elenco delle foto, che dà `cdn.syndication.twimg.com` — l'endpoint usato
+  dal widget di embed ufficiale;
+- i byte delle immagini da `pbs.twimg.com`, che vanno letti con `fetch` per
+  poterli mettere nel foglio di condivisione.
+
+Nessuno dei due manda `Access-Control-Allow-Origin`, quindi passano dal nostro
+dominio. Nel blocco del Caddyfile, accanto a quello di `/yt-thumb`:
+
+```
+    handle_path /x-post/* {
+        reverse_proxy https://cdn.syndication.twimg.com {
+            header_up Host cdn.syndication.twimg.com
+        }
+    }
+
+    handle_path /x-media/* {
+        reverse_proxy https://pbs.twimg.com {
+            header_up Host pbs.twimg.com
+        }
+    }
+```
+
+Il gettone che l'endpoint di sindacazione richiede lo calcola la pagina da sé,
+partendo dall'id del post: nel Caddyfile non c'è niente da riscrivere, basta
+inoltrare.
+
+Verifica con un post pubblico vero:
+
+```bash
+curl -s "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token=<t>&lang=it" | head -c 200
+```
+
+Deve tornare JSON. Se torna HTML o 404, l'inoltro non sta funzionando; la
+scheda in quel caso lo dice invece di restare in attesa.
+
+Due limiti che restano: funziona solo sui **post pubblici** (uno protetto o
+cancellato dà "post non trovato"), e prende **solo le foto** — i video dei
+post X non li espone. Le foto restano di chi le ha scattate: la pagina serve a
+ripubblicarle dando credito, non a toglierlo.
 
 ## Sulla risoluzione
 

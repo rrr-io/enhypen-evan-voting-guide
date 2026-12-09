@@ -380,3 +380,71 @@ h1 {
   background: var(--red);
   transition: width 0.2s linear;
 }
+
+/* ---- foto di un post di X ---- */
+.quote {
+  margin: 10px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  font-size: 14px;
+  line-height: 1.55;
+  color: #4a4a4a;
+  max-width: 54ch;
+}
+
+.shot {
+  cursor: pointer;
+  border-radius: 8px;
+  overflow: hidden;
+  outline-offset: 2px;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  /* miniature quadrate: le foto di un post hanno proporzioni diverse e la
+     griglia verrebbe sfilacciata. La misura vera sta scritta sotto. */
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  transition: opacity 0.18s, filter 0.18s;
+}
+
+/* esclusa: resta visibile ma spenta, così si capisce che c'è ed è stata tolta */
+.shot-off img {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+.shot:focus-visible {
+  outline: 2px solid var(--ink);
+}
+
+.tick {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.shot:not(.shot-off) .tick {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.shot-size {
+  margin: 6px 0 0;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}

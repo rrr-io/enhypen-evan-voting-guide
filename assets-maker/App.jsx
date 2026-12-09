@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import PhotoPosts from "./PhotoPosts";
+import XPost from "./XPost";
 import YouTubeStory from "./YouTubeStory";
 
 /* Il video porta con sé mediabunny, mezzo megabyte di codec: si carica solo
@@ -10,6 +11,7 @@ const TABS = [
   { id: "foto", label: "Post da foto" },
   { id: "video", label: "Post da video" },
   { id: "youtube", label: "Storia da YouTube" },
+  { id: "x", label: "Foto da X" },
 ];
 
 export default function App() {
@@ -40,8 +42,8 @@ export default function App() {
           immagini
         </h1>
         <p className="lede">
-          Mette foto e miniature YouTube dentro il template della fanbase. Tutto avviene sul tuo
-          telefono: nessuna immagine viene caricata da nessuna parte.
+          Mette foto e video dentro il template della fanbase, e scarica le foto di un post di
+          X. Tutto avviene sul tuo telefono: nessuna immagine viene caricata da nessuna parte.
         </p>
       </header>
 
@@ -66,6 +68,7 @@ export default function App() {
         </Suspense>
       )}
       {tab === "youtube" && <YouTubeStory />}
+      {tab === "x" && <XPost />}
 
       <footer className="credit">coded by rio</footer>
     </main>
