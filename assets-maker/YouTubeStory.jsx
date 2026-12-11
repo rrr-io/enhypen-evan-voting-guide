@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { composeYouTube, canvasToFile, readImage } from "./lib/compose";
 import { SCALES } from "./lib/frame";
 import { videoId, loadThumb, canExport } from "./lib/youtube";
-import { saveAll } from "./lib/save";
+import SaveButton from "./SaveButton";
 
 /* Incolli il link, esce la storia con la miniatura già dentro. */
 
@@ -15,7 +15,6 @@ export default function YouTubeStory() {
   const [state, setState] = useState("vuoto"); // vuoto | cerco | pronto | fallito
   const [blocked, setBlocked] = useState(false);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
   const ref = useRef(null);
   const dropRef = useRef(null);
 
@@ -50,22 +49,10 @@ export default function YouTubeStory() {
     };
   }, [thumb, scale, title, eyebrow]);
 
-  const save = async () => {
-    setBusy(true);
-    setNote("");
-    try {
-      const file = await canvasToFile(ref.current, `enhypenitalia-storia-${id || "video"}`);
-      if (!file) throw new Error("il browser non ha prodotto l'immagine");
-      const how = await saveAll([file], "enhypenitalia-storia");
-      setNote(how === "share" ? 'Scegli "Salva immagine" nel foglio di condivisione.' : "");
-    } catch (err) {
-      setNote(
-        `Non è riuscito: ${err.message}. Di solito vuol dire che la miniatura arriva da YouTube ` +
-          `senza permesso di esportarla: vedi la nota sul proxy in MAKE-ASSETS.md, oppure ` +
-          `trascina qui la miniatura salvata a mano.`
-      );
-    }
-    setBusy(false);
+  const prepare = async () => {
+    const file = await canvasToFile(ref.current, `enhypenitalia-storia-${id || "video"}`);
+    if (!file) throw new Error("il browser non ha prodotto l'immagine");
+    return [file];
   };
 
   const manual = async (fileList) => {
@@ -178,11 +165,12 @@ export default function YouTubeStory() {
         </figure>
       </div>
 
-      <div className="actions">
-        <button className="go" onClick={save} disabled={busy || !thumb}>
-          {busy ? "Preparo…" : "Salva la storia"}
-        </button>
-      </div>
+      <SaveButton
+        prepare={prepare}
+        resetKey={`${id}:${scale}:${title}:${eyebrow}:${thumb?.name || ""}`}
+        disabled={!thumb}
+        idleLabel="Prepara la storia"
+      />
       {note && <p className="note">{note}</p>}
     </section>
   );

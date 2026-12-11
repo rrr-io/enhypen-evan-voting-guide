@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { postId, loadPost, mediaUrl, fetchPhoto } from "./lib/xpost";
-import { saveAll, canShareFiles } from "./lib/save";
+import SaveButton from "./SaveButton";
 
 /* Incolli il link di un post di X ed esce l'elenco delle sue foto, alla
    risoluzione originale, da salvare tutte insieme in galleria. */
@@ -11,13 +11,10 @@ export default function XPost() {
   const [chosen, setChosen] = useState(() => new Set());
   const [state, setState] = useState("vuoto"); // vuoto | cerco | pronto | fallito
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
 
   const id = postId(url);
 
   useEffect(() => {
-    setNote("");
     if (!id) {
       setPost(null);
       setError("");
@@ -54,36 +51,16 @@ export default function XPost() {
 
   const picked = post ? post.photos.filter((_, i) => chosen.has(i)) : [];
 
-  const save = async () => {
-    if (picked.length === 0) return;
-    setBusy(true);
-    setNote("");
-    try {
-      const files = [];
-      for (const [n, photo] of picked.entries()) {
-        files.push(
-          await fetchPhoto(photo, `x-${post.handle || post.id}-${String(n + 1).padStart(2, "0")}`)
-        );
-      }
-      const how = await saveAll(files, `x-${post.handle || post.id}`);
-      setNote(
-        how === "share"
-          ? 'Passate al foglio di condivisione: scegli "Salva immagini".'
-          : how === "zip"
-          ? `Scaricato uno ZIP con ${files.length} foto.`
-          : how === "single"
-          ? "Scaricata."
-          : how === "cancelled"
-          ? "Annullato."
-          : ""
-      );
-    } catch (err) {
-      setNote(
-        `Non è riuscito: ${err.message}. Se parla del server, manca il blocco ` +
-          `/x-media nel Caddyfile: sta in MAKE-ASSETS.md.`
+  /* Prepara i file; ad aprire il foglio di condivisione pensa SaveButton,
+     che lo fa nel gesto successivo. */
+  const prepare = async () => {
+    const files = [];
+    for (const [n, photo] of picked.entries()) {
+      files.push(
+        await fetchPhoto(photo, `x-${post.handle || post.id}-${String(n + 1).padStart(2, "0")}`)
       );
     }
-    setBusy(false);
+    return files;
   };
 
   return (
@@ -114,6 +91,14 @@ export default function XPost() {
           (id ? error : url.trim() ? "Questo link non sembra un post di X." : "")}
       </p>
 
+      {state === "fallito" && error.includes("Caddyfile") && (
+        <p className="note">
+          Il sito risponde, ma il percorso <code>/x-post</code> non arriva a X: è il file_server a
+          rispondere 404, non X. Mancano i due blocchi <code>handle_path</code> nel Caddyfile —
+          stanno in MAKE-ASSETS.md, sezione «Il proxy per X».
+        </p>
+      )}
+
       {post?.text && state === "pronto" && <p className="quote">{post.text}</p>}
 
       {post && post.photos.length > 0 && (
@@ -140,22 +125,15 @@ export default function XPost() {
             ))}
           </div>
 
-          <div className="actions">
-            <button className="go" onClick={save} disabled={busy || picked.length === 0}>
-              {busy
-                ? "Scarico…"
-                : `Salva ${picked.length} ${picked.length === 1 ? "foto" : "foto"}`}
-            </button>
-            <span className="hint">
-              {canShareFiles([new File([""], "a.jpg", { type: "image/jpeg" })])
-                ? "Alla risoluzione originale, direttamente in Galleria."
-                : "Alla risoluzione originale. Su computer arriva uno ZIP."}
-            </span>
-          </div>
+          <SaveButton
+            prepare={prepare}
+            resetKey={`${post.id}:${[...chosen].sort().join(",")}`}
+            disabled={picked.length === 0}
+            count={picked.length}
+            idleLabel={`Prepara ${picked.length} ${picked.length === 1 ? "foto" : "foto"}`}
+          />
         </>
       )}
-
-      {note && <p className="note">{note}</p>}
     </section>
   );
 }

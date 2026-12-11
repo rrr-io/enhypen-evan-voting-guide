@@ -47,26 +47,61 @@ Sul server, una volta sola:
 mkdir -p /srv/make-assets
 ```
 
-E nel `Caddyfile`:
+E nel `Caddyfile`, il blocco completo del dominio. **I tre `handle_path` non
+sono facoltativi**: senza di loro la pagina si apre e naviga, ma la storia da
+YouTube e le foto da X non funzionano, perché quei file arrivano da domini che
+non ci lasciano leggerli (il perché è più sotto).
 
 ```
 make-assets.enhypenitalia.com {
     root * /srv/make-assets
-    file_server
     encode gzip
 
-    # Le miniature di YouTube, servite dal nostro dominio. Vedi sotto il perché.
+    # Miniature di YouTube
     handle_path /yt-thumb/* {
         rewrite * /vi{uri}
         reverse_proxy https://i.ytimg.com {
             header_up Host i.ytimg.com
         }
     }
+
+    # Elenco delle foto di un post di X
+    handle_path /x-post/* {
+        reverse_proxy https://cdn.syndication.twimg.com {
+            header_up Host cdn.syndication.twimg.com
+        }
+    }
+
+    # Le immagini vere dei post di X
+    handle_path /x-media/* {
+        reverse_proxy https://pbs.twimg.com {
+            header_up Host pbs.twimg.com
+        }
+    }
+
+    file_server
 }
 ```
 
 poi `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 Il DNS non si tocca, ci pensa il wildcard.
+
+I `handle_path` tolgono il prefisso prima di inoltrare, quindi `/x-post/
+tweet-result?id=…` arriva a X come `/tweet-result?id=…`. Caddy valuta i
+`handle_path` prima del `file_server`, quindi tutto il resto continua a essere
+servito come file normali.
+
+Le tre verifiche, una per proxy:
+
+```bash
+curl -sI https://make-assets.enhypenitalia.com/yt-thumb/dQw4w9WgXcQ/maxresdefault.jpg | head -2
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
+  "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token=x&lang=it"
+curl -sI "https://make-assets.enhypenitalia.com/x-media/media/<chiave>?format=jpg&name=orig" | head -2
+```
+
+Le prime due devono dare `image/jpeg` e `application/json`. Se danno
+`text/html`, sta rispondendo il sito: i blocchi non sono attivi.
 
 ## Il proxy per YouTube
 
@@ -130,6 +165,26 @@ curl -s "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token
 Deve tornare JSON. Se torna HTML o 404, l'inoltro non sta funzionando; la
 scheda in quel caso lo dice invece di restare in attesa.
 
+### Se dice che non trova il post
+
+I due casi si somigliano da fuori ma vogliono cose opposte, e la scheda ora li
+distingue scritto:
+
+| Messaggio | Cosa vuol dire |
+|---|---|
+| «il proxy /x-post non sta inoltrando (404 dal sito, non da X)» | i blocchi `handle_path` non ci sono o non sono attivi: è il `file_server` a rispondere |
+| «post non trovato su X: cancellato, protetto…» | i blocchi funzionano, è il post che X non dà |
+
+Il comando che decide, con un post pubblico qualsiasi:
+
+```bash
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
+  "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token=x&lang=it"
+```
+
+`application/json` vuol dire che l'inoltro funziona, qualunque sia il codice.
+`text/html` vuol dire che sta rispondendo il sito e i blocchi non ci sono.
+
 Due limiti che restano: funziona solo sui **post pubblici** (uno protetto o
 cancellato dà "post non trovato"), e prende **solo le foto** — i video dei
 post X non li espone. Le foto restano di chi le ha scattate: la pagina serve a
@@ -155,14 +210,24 @@ ripubblicarle dando credito, non a toglierlo.
 ## Sul salvataggio in galleria
 
 Nessun browser dà a un sito accesso diretto al rullino: non è una scorciatoia
-che ci siamo persi, non esiste. La via buona è il foglio di condivisione, e su
-telefono fa esattamente quello che serve:
+che ci siamo persi, non esiste. La via è il foglio di condivisione, e su
+telefono fa esattamente quello che serve — su iPhone «Salva N immagini» le
+mette in Foto tutte insieme, su Android lo stesso tramite Foto.
 
-- **iPhone** → "Salva N immagini", finiscono in Foto tutte insieme.
-- **Android** → stesso foglio, Foto o File.
-- **Computer** → il foglio non c'è, quindi arriva uno ZIP. È scritto a mano in
-  `lib/save.js`, senza compressione e senza librerie, perché i JPEG sono già
-  compressi.
+**Il salvataggio è in due tempi, e non è un vezzo.** `navigator.share` va
+chiamato dentro il gesto dell'utente: se prima si fa altro — comporre le card,
+scaricare le foto da X — il browser considera il gesto scaduto e rifiuta di
+aprire il foglio. Quindi il primo tocco prepara i file e il secondo apre il
+foglio, senza niente in mezzo. Sta tutto in `SaveButton.jsx`, uguale per le
+quattro schede; quando i file sono già pronti, come il video appena composto,
+la prima fase si salta e basta un tocco.
+
+Questo era il bug che faceva arrivare uno ZIP sul telefono: la condivisione
+veniva rifiutata dopo gli `await` e il codice ripiegava sull'archivio.
+
+Sul computer, dove il foglio di condivisione non c'è, i file si scaricano uno
+per uno con una pausa in mezzo — i browser bloccano i download a raffica.
+Niente ZIP da nessuna parte.
 
 ## Sui video
 

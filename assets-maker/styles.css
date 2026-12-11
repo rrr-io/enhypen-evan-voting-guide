@@ -448,3 +448,15 @@ h1 {
   letter-spacing: 0.06em;
   color: var(--muted);
 }
+
+/* Il tasto del secondo tempo: i file sono pronti, manca solo il foglio di
+   condivisione. Si distingue dal primo perché fa una cosa diversa. */
+.go-ready {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.go-ready:hover:not(:disabled) {
+  background: var(--paper);
+  color: var(--red);
+}

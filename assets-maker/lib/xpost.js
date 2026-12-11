@@ -84,15 +84,31 @@ export async function loadPost(id) {
   } catch {
     throw new Error("non riesco a contattare il server: manca il blocco /x-post nel Caddyfile?");
   }
-  if (res.status === 404) throw new Error("post non trovato: può essere cancellato o protetto");
-  if (!res.ok) throw new Error(`il server ha risposto ${res.status}`);
-
-  let data;
+  /* Il corpo si legge sempre prima di decidere, anche sui 404.
+     Senza il blocco /x-post nel Caddyfile, la richiesta finisce al file_server
+     che risponde 404 con una pagina HTML: identica, da fuori, a un 404 di X
+     per un post cancellato. Distinguere i due casi è tutto, perché la cosa da
+     fare è opposta. */
+  const body = await res.text();
+  let data = null;
   try {
-    data = await res.json();
+    data = JSON.parse(body);
   } catch {
-    throw new Error("la risposta non è leggibile: il proxy sta rispondendo qualcos'altro?");
+    /* non è JSON: non ha risposto X */
   }
+
+  if (data === null) {
+    throw new Error(
+      res.status === 404
+        ? "il proxy /x-post non sta inoltrando (404 dal sito, non da X): manca il blocco nel Caddyfile"
+        : `il proxy /x-post ha risposto ${res.status} con qualcosa che non è JSON`
+    );
+  }
+
+  if (res.status === 404 || data.__typename === "TweetTombstone" || data.tombstone) {
+    throw new Error("post non trovato su X: cancellato, protetto, o di un account privato");
+  }
+  if (!res.ok) throw new Error(`X ha risposto ${res.status}`);
 
   const photos = photosFrom(data);
   return {
@@ -111,9 +127,17 @@ export async function loadPost(id) {
    finirebbe chiamato .octet-stream e la Galleria dell'iPhone lo rifiuterebbe. */
 export async function fetchPhoto(photo, name) {
   const res = await fetch(mediaUrl(photo.url));
-  if (!res.ok) throw new Error(`immagine non scaricata (${res.status})`);
+  if (!res.ok) {
+    throw new Error(
+      res.status === 404
+        ? "il proxy /x-media non sta inoltrando (404 dal sito, non da X): manca il blocco nel Caddyfile"
+        : `immagine non scaricata (${res.status})`
+    );
+  }
   const blob = await res.blob();
-  if (blob.size < 1024) throw new Error("il server ha risposto con qualcosa che non è un'immagine");
+  if (blob.type.startsWith("text/") || blob.size < 1024) {
+    throw new Error("il proxy /x-media ha risposto una pagina al posto dell'immagine");
+  }
 
   const ext = (photo.url.match(/\.(\w+)(?:$|\?)/) || [, "jpg"])[1].toLowerCase();
   const safe = ext === "jpeg" ? "jpg" : ext;

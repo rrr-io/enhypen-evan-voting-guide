@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { composePhoto, canvasToFile, readImage, sourceQuality, FITS } from "./lib/compose";
 import { FORMATS, SCALES, MODES } from "./lib/frame";
-import { saveAll, canShareFiles } from "./lib/save";
+import SaveButton from "./SaveButton";
 
 /* Carichi N foto, escono N post con lo stesso template e la stessa inquadratura,
    e si salvano tutti insieme. */
@@ -15,8 +15,6 @@ export default function PhotoPosts() {
   const [fit, setFit] = useState(FITS.cover);
   const [mode, setMode] = useState("adatta");
   const [eyebrow, setEyebrow] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
   const fileRef = useRef(null);
 
   const add = useCallback(async (fileList) => {
@@ -52,29 +50,6 @@ export default function PhotoPosts() {
       if (file) out.push(file);
     }
     return out;
-  };
-
-  const save = async () => {
-    setBusy(true);
-    setNote("");
-    try {
-      const files = await render();
-      const how = await saveAll(files, `enhypenitalia-${format}`);
-      setNote(
-        how === "share"
-          ? `Passate al foglio di condivisione: scegli "Salva immagini".`
-          : how === "zip"
-          ? `Il telefono non offre il salvataggio diretto, quindi ho scaricato uno ZIP con ${files.length} immagini.`
-          : how === "single"
-          ? "Scaricata."
-          : how === "cancelled"
-          ? "Annullato."
-          : ""
-      );
-    } catch (err) {
-      setNote(`Non è riuscito: ${err.message}`);
-    }
-    setBusy(false);
   };
 
   const ready = items.filter((i) => i.image);
@@ -170,19 +145,12 @@ export default function PhotoPosts() {
             ))}
           </div>
 
-          <div className="actions">
-            <button className="go" onClick={save} disabled={busy}>
-              {busy
-                ? "Preparo…"
-                : `Salva ${ready.length} ${ready.length === 1 ? "immagine" : "immagini"}`}
-            </button>
-            <span className="hint">
-              {canShareFiles([new File([""], "a.jpg", { type: "image/jpeg" })])
-                ? "Si apre il foglio di condivisione: Salva immagini le mette in Galleria."
-                : "Su computer arriva uno ZIP: sul telefono vanno direttamente in Galleria."}
-            </span>
-          </div>
-          {note && <p className="note">{note}</p>}
+          <SaveButton
+            prepare={render}
+            resetKey={`${format}:${scale}:${fit}:${mode}:${eyebrow}:${items.map((i) => i.id).join(",")}`}
+            count={ready.length}
+            idleLabel={`Prepara ${ready.length} ${ready.length === 1 ? "immagine" : "immagini"}`}
+          />
         </>
       )}
     </section>

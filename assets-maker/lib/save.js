@@ -1,13 +1,18 @@
-/* Salvare tutte le immagini in un colpo solo.
+/* Salvare le immagini in galleria.
 
-   Sul telefono si passa dal foglio di condivisione: su iPhone compare
-   "Salva N immagini" e finiscono in Galleria insieme, su Android lo stesso
-   tramite Foto. È l'unico modo che un sito ha di scrivere in galleria: nessun
-   browser dà accesso diretto al rullino, quindi niente scorciatoie.
+   Il foglio di condivisione è l'unico modo che un sito ha di scrivere nel
+   rullino: nessun browser dà accesso diretto alla galleria. Su iPhone compare
+   "Salva N immagini" e finiscono in Foto tutte insieme, su Android lo stesso
+   tramite Foto.
 
-   Sul computer il foglio di condivisione non c'è: lì si scarica uno ZIP, fatto
-   a mano senza librerie perché i JPEG sono già compressi e basta impacchettarli
-   senza comprimere. */
+   La regola che decide tutta la struttura: navigator.share va chiamato DENTRO
+   il gesto dell'utente. Preparare i file richiede tempo — comporre le card,
+   scaricare le foto — e dopo quegli await il browser considera il gesto
+   scaduto e rifiuta la condivisione. Per questo il salvataggio è in due tempi:
+   prima si preparano i file, poi un secondo tocco apre il foglio senza niente
+   in mezzo. Vedi SaveButton.jsx.
+
+   Sul computer il foglio non esiste: lì i file si scaricano uno per uno. */
 
 export function canShareFiles(files) {
   try {
@@ -17,27 +22,16 @@ export function canShareFiles(files) {
   }
 }
 
-/* Torna "share" | "zip" | "single", cioè cosa è successo davvero. */
-export async function saveAll(files, zipName) {
-  if (files.length === 0) return "none";
+/* Vero se questo browser può mandare immagini al foglio di condivisione.
+   Si prova con un file finto, perché canShare vuole dei File veri. */
+export function deviceCanShare() {
+  return canShareFiles([new File([new Uint8Array(1)], "a.jpg", { type: "image/jpeg" })]);
+}
 
-  if (canShareFiles(files)) {
-    try {
-      await navigator.share({ files });
-      return "share";
-    } catch (err) {
-      // l'utente ha annullato: non si ripiega sullo ZIP, l'ha chiuso apposta
-      if (err && err.name === "AbortError") return "cancelled";
-    }
-  }
-
-  if (files.length === 1) {
-    downloadBlob(files[0], files[0].name);
-    return "single";
-  }
-
-  downloadBlob(await zipStore(files), `${zipName}.zip`);
-  return "zip";
+/* Da chiamare direttamente nel gestore del clic: niente await prima, o il
+   gesto è già scaduto e iOS rifiuta. Torna la promessa di navigator.share. */
+export function shareNow(files) {
+  return navigator.share({ files });
 }
 
 export function downloadBlob(blob, name) {
@@ -51,84 +45,12 @@ export function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/* ---- ZIP senza compressione (metodo "store") ---- */
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[i] = c >>> 0;
+/* Ripiego per il computer: un file per volta, con una pausa in mezzo perché
+   i browser bloccano i download a raffica. */
+export async function downloadEach(files) {
+  for (const [i, file] of files.entries()) {
+    downloadBlob(file, file.name);
+    if (i < files.length - 1) await new Promise((r) => setTimeout(r, 350));
   }
-  return t;
-})();
-
-function crc32(bytes) {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function dosTime(d) {
-  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
-  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-  return { time, date };
-}
-
-export async function zipStore(files) {
-  const enc = new TextEncoder();
-  const now = dosTime(new Date());
-  const chunks = [];
-  const central = [];
-  let offset = 0;
-
-  for (const file of files) {
-    const name = enc.encode(file.name);
-    const data = new Uint8Array(await file.arrayBuffer());
-    const crc = crc32(data);
-
-    const local = new DataView(new ArrayBuffer(30));
-    local.setUint32(0, 0x04034b50, true);
-    local.setUint16(4, 20, true); // versione necessaria
-    local.setUint16(6, 0, true); // niente flag
-    local.setUint16(8, 0, true); // metodo 0 = nessuna compressione
-    local.setUint16(10, now.time, true);
-    local.setUint16(12, now.date, true);
-    local.setUint32(14, crc, true);
-    local.setUint32(18, data.length, true);
-    local.setUint32(22, data.length, true);
-    local.setUint16(26, name.length, true);
-    local.setUint16(28, 0, true);
-
-    chunks.push(new Uint8Array(local.buffer), name, data);
-
-    const dir = new DataView(new ArrayBuffer(46));
-    dir.setUint32(0, 0x02014b50, true);
-    dir.setUint16(4, 20, true);
-    dir.setUint16(6, 20, true);
-    dir.setUint16(8, 0, true);
-    dir.setUint16(10, 0, true);
-    dir.setUint16(12, now.time, true);
-    dir.setUint16(14, now.date, true);
-    dir.setUint32(16, crc, true);
-    dir.setUint32(20, data.length, true);
-    dir.setUint32(24, data.length, true);
-    dir.setUint16(28, name.length, true);
-    dir.setUint32(42, offset, true);
-    central.push(new Uint8Array(dir.buffer), name);
-
-    offset += 30 + name.length + data.length;
-  }
-
-  const centralSize = central.reduce((n, c) => n + c.length, 0);
-  const end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, files.length, true);
-  end.setUint16(10, files.length, true);
-  end.setUint32(12, centralSize, true);
-  end.setUint32(16, offset, true);
-
-  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], {
-    type: "application/zip",
-  });
+  return files.length;
 }

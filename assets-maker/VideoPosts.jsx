@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { MODES, SCALES } from "./lib/frame";
 import { composeVideo, previewFrame, outputSize, bitrateFor, MAX_WIDTH } from "./lib/video";
-import { saveAll } from "./lib/save";
+import SaveButton from "./SaveButton";
 
 /* Un video dentro il template. La misura d'uscita la detta il video. */
 
@@ -68,11 +68,6 @@ export default function VideoPosts() {
       );
     }
     setProgress(null);
-  };
-
-  const save = async () => {
-    if (!result) return;
-    await saveAll([result.file], "enhypenitalia-video");
   };
 
   const src = info?.source;
@@ -177,12 +172,11 @@ export default function VideoPosts() {
         <button className="go" onClick={run} disabled={!file || progress !== null}>
           {progress !== null ? `Codifico… ${Math.round(progress * 100)}%` : "Componi il video"}
         </button>
-        {result && (
-          <button className="go" onClick={save}>
-            Salva il video
-          </button>
-        )}
       </div>
+
+      {result && (
+        <SaveButton ready={[result.file]} resetKey={result.file.name} idleLabel="Salva il video" />
+      )}
       {note && <p className="note">{note}</p>}
     </section>
   );
