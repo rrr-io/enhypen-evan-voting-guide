@@ -84,18 +84,17 @@ export default function XPost() {
           post &&
           (post.photos.length === 0
             ? "Questo post non ha foto. Se ha un video, X non lo espone qui."
-            : `${post.author ? post.author + " · " : ""}${post.photos.length} ${
-                post.photos.length === 1 ? "foto" : "foto"
-              } · tocca per escluderne qualcuna`)}
+            : `${post.author ? post.author + " · " : ""}${post.photos.length} foto · tocca per escluderne qualcuna`)}
         {state === "fallito" &&
           (id ? error : url.trim() ? "Questo link non sembra un post di X." : "")}
       </p>
 
-      {state === "fallito" && error.includes("Caddyfile") && (
+      {state === "fallito" && error.startsWith("nessuna fonte") && (
         <p className="note">
-          Il sito risponde, ma il percorso <code>/x-post</code> non arriva a X: è il file_server a
-          rispondere 404, non X. Mancano i due blocchi <code>handle_path</code> nel Caddyfile —
-          stanno in MAKE-ASSETS.md, sezione «Il proxy per X».
+          Né FxTwitter né VxTwitter hanno risposto, né dal telefono né passando dal sito. Se dice
+          «non raggiungibile» per tutte le strade, mancano i blocchi <code>/x-fx</code> e{" "}
+          <code>/x-vx</code> nel Caddyfile (stanno in MAKE-ASSETS.md); se dice un numero, sono i
+          servizi a rifiutare in questo momento.
         </p>
       )}
 

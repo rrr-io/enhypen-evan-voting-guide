@@ -65,10 +65,16 @@ make-assets.enhypenitalia.com {
         }
     }
 
-    # Elenco delle foto di un post di X
-    handle_path /x-post/* {
-        reverse_proxy https://cdn.syndication.twimg.com {
-            header_up Host cdn.syndication.twimg.com
+    # Elenco delle foto di un post di X: due servizi, uno di riserva all'altro
+    handle_path /x-fx/* {
+        reverse_proxy https://api.fxtwitter.com {
+            header_up Host api.fxtwitter.com
+        }
+    }
+
+    handle_path /x-vx/* {
+        reverse_proxy https://api.vxtwitter.com {
+            header_up Host api.vxtwitter.com
         }
     }
 
@@ -86,22 +92,22 @@ make-assets.enhypenitalia.com {
 poi `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 Il DNS non si tocca, ci pensa il wildcard.
 
-I `handle_path` tolgono il prefisso prima di inoltrare, quindi `/x-post/
-tweet-result?id=…` arriva a X come `/tweet-result?id=…`. Caddy valuta i
+I `handle_path` tolgono il prefisso prima di inoltrare, quindi `/x-fx/status/…`
+arriva a FxTwitter come `/status/…`. Caddy valuta i
 `handle_path` prima del `file_server`, quindi tutto il resto continua a essere
 servito come file normali.
 
-Le tre verifiche, una per proxy:
+Le verifiche, una per proxy (dal browser del telefono vanno bene uguale):
 
 ```bash
 curl -sI https://make-assets.enhypenitalia.com/yt-thumb/dQw4w9WgXcQ/maxresdefault.jpg | head -2
-curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
-  "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token=x&lang=it"
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://make-assets.enhypenitalia.com/x-fx/status/<id>
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://make-assets.enhypenitalia.com/x-vx/Twitter/status/<id>
 curl -sI "https://make-assets.enhypenitalia.com/x-media/media/<chiave>?format=jpg&name=orig" | head -2
 ```
 
-Le prime due devono dare `image/jpeg` e `application/json`. Se danno
-`text/html`, sta rispondendo il sito: i blocchi non sono attivi.
+La prima e l'ultima devono dare `image/jpeg`, le due in mezzo `application/json`.
+Se danno `text/html`, sta rispondendo il sito: i blocchi non sono attivi.
 
 ## Il proxy per YouTube
 
@@ -124,71 +130,48 @@ curl -I https://make-assets.enhypenitalia.com/yt-thumb/dQw4w9WgXcQ/maxresdefault
 
 Deve rispondere `200` con `content-type: image/jpeg`.
 
-## Il proxy per X
+## Foto da X: da dove arrivano
 
-Stesso motivo del proxy di YouTube, moltiplicato per due. Per le foto di un
-post servono due cose dai server di X, e nessuna delle due è prendibile
-direttamente dal browser:
+L'elenco delle foto di un post veniva da `cdn.syndication.twimg.com`,
+l'endpoint del widget di embed di X. A metà dicembre 2026 ha cominciato a
+rispondere `{"error":"Forbidden."}` a tutti: provato dal server e dal telefono,
+su post di account diversi, con e senza i parametri del widget ufficiale.
+Non era una cosa nostra da aggiustare.
 
-- l'elenco delle foto, che dà `cdn.syndication.twimg.com` — l'endpoint usato
-  dal widget di embed ufficiale;
-- i byte delle immagini da `pbs.twimg.com`, che vanno letti con `fetch` per
-  poterli mettere nel foglio di condivisione.
+Ora l'elenco viene da due servizi pubblici nati per fare le anteprime dei post
+di X su Discord e Telegram:
 
-Nessuno dei due manda `Access-Control-Allow-Origin`, quindi passano dal nostro
-dominio. Nel blocco del Caddyfile, accanto a quello di `/yt-thumb`:
+1. **FxTwitter** — `api.fxtwitter.com`
+2. **VxTwitter** — `api.vxtwitter.com`, di riserva se il primo non risponde
 
-```
-    handle_path /x-post/* {
-        reverse_proxy https://cdn.syndication.twimg.com {
-            header_up Host cdn.syndication.twimg.com
-        }
-    }
+Ognuno si prova prima direttamente dal telefono e, se il browser lo blocca,
+passando dal nostro dominio (`/x-fx`, `/x-vx`). La pagina non dipende dalla
+forma esatta delle loro risposte: cerca gli indirizzi `pbs.twimg.com/media/…`
+ovunque stiano nel JSON, così regge tutti e due e un loro cambio di formato.
+Le copertine dei video stanno sotto altri percorsi e restano fuori.
 
-    handle_path /x-media/* {
-        reverse_proxy https://pbs.twimg.com {
-            header_up Host pbs.twimg.com
-        }
-    }
-```
+Sono terze parti: vedono l'id del post e nient'altro. Possono smettere di
+funzionare anche loro, per questo sono due.
 
-Il gettone che l'endpoint di sindacazione richiede lo calcola la pagina da sé,
-partendo dall'id del post: nel Caddyfile non c'è niente da riscrivere, basta
-inoltrare.
+**Le foto vere arrivano sempre da `pbs.twimg.com`**, il server di X, tramite
+`/x-media`: risoluzione originale come prima. Cambia solo da dove prendiamo
+l'elenco.
 
-Verifica con un post pubblico vero:
+Il vecchio blocco `/x-post` nel Caddyfile non serve più e si può togliere.
 
-```bash
-curl -s "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token=<t>&lang=it" | head -c 200
-```
-
-Deve tornare JSON. Se torna HTML o 404, l'inoltro non sta funzionando; la
-scheda in quel caso lo dice invece di restare in attesa.
-
-### Se dice che non trova il post
-
-I due casi si somigliano da fuori ma vogliono cose opposte, e la scheda ora li
-distingue scritto:
+### Se non trova il post
 
 | Messaggio | Cosa vuol dire |
 |---|---|
-| «il proxy /x-post non sta inoltrando (404 dal sito, non da X)» | i blocchi `handle_path` non ci sono o non sono attivi: è il `file_server` a rispondere |
-| «post non trovato su X: cancellato, protetto…» | i blocchi funzionano, è il post che X non dà |
+| «post non trovato…» | almeno un servizio ha risposto che il post non c'è: cancellato, protetto o privato |
+| «nessuna fonte ha risposto (… non raggiungibile …)» ovunque | mancano i blocchi `/x-fx` e `/x-vx` nel Caddyfile, e il browser blocca la chiamata diretta |
+| «nessuna fonte ha risposto (… 500 …)» | i servizi rifiutano in questo momento |
 
-Il comando che decide, con un post pubblico qualsiasi:
+Il messaggio elenca ogni strada provata e com'è andata, quindi si legge da lì.
 
-```bash
-curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
-  "https://make-assets.enhypenitalia.com/x-post/tweet-result?id=<id>&token=x&lang=it"
-```
-
-`application/json` vuol dire che l'inoltro funziona, qualunque sia il codice.
-`text/html` vuol dire che sta rispondendo il sito e i blocchi non ci sono.
-
-Due limiti che restano: funziona solo sui **post pubblici** (uno protetto o
-cancellato dà "post non trovato"), e prende **solo le foto** — i video dei
-post X non li espone. Le foto restano di chi le ha scattate: la pagina serve a
-ripubblicarle dando credito, non a toglierlo.
+Due limiti: funziona solo sui **post pubblici**, e prende solo le **foto**.
+Le foto restano di chi le ha scattate: la pagina serve a ripubblicarle dando
+credito, non a toglierlo.
 
 ## Sulla risoluzione
 

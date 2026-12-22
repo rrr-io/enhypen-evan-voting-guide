@@ -1,20 +1,22 @@
 /* Le foto di un post di X, alla risoluzione originale.
 
-   Due cose servono dal dominio di X, e nessuna delle due si può prendere
-   direttamente dal browser:
+   Dove si prende l'elenco delle foto: fino a metà dicembre 2026 lo dava
+   l'endpoint del widget di embed di X, cdn.syndication.twimg.com. Poi ha
+   cominciato a rispondere {"error":"Forbidden."} a tutti, da qualunque IP e
+   con qualunque parametro. Ora l'elenco viene da due servizi pubblici che
+   esistono proprio per fare le anteprime dei post di X su Discord e Telegram:
 
-     1. l'elenco delle foto del post. Lo dà l'endpoint che usa il widget di
-        embed di X, cdn.syndication.twimg.com/tweet-result, che non manda
-        l'intestazione Access-Control-Allow-Origin.
-     2. i byte delle immagini da pbs.twimg.com. Per metterle nel foglio di
-        condivisione bisogna leggerle con fetch, e anche lì serve quella
-        intestazione.
+     1. FxTwitter  — api.fxtwitter.com
+     2. VxTwitter  — api.vxtwitter.com
 
-   Quindi tutt'e due passano dal nostro dominio, come già fa la miniatura di
-   YouTube: due righe nel Caddyfile, stanno in MAKE-ASSETS.md. Senza quelle, la
-   scheda lo dice e non finge di funzionare. */
+   Si prova il primo, se non va il secondo. Prima direttamente dal telefono, e
+   se il browser lo blocca (CORS) passando dal nostro dominio, come già fanno
+   YouTube e le immagini. Sono terze parti: vedono l'id del post e nient'altro,
+   e un giorno potrebbero smettere anche loro. Per questo sono due.
 
-export const PROXY_POST = "/x-post";
+   Le immagini vere invece arrivano sempre da pbs.twimg.com, il server di X,
+   tramite il proxy /x-media: risoluzione originale come prima. */
+
 export const PROXY_MEDIA = "/x-media";
 
 /* Da un link di X all'id del post. Regge x.com e twitter.com, il parametro di
@@ -37,10 +39,6 @@ export function postId(input) {
 
 /* L'endpoint di sindacazione vuole un gettone ricavato dall'id. È lo stesso
    calcolo che fa il widget ufficiale di X. */
-function token(id) {
-  return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
-}
-
 /* pbs.twimg.com → il nostro dominio, e sempre alla misura originale:
    senza name=orig X serve una versione ridotta. */
 export function mediaUrl(raw, { orig = true } = {}) {
@@ -50,74 +48,111 @@ export function mediaUrl(raw, { orig = true } = {}) {
   } catch {
     return raw;
   }
-  const ext = (u.pathname.match(/\.(\w+)$/) || [, "jpg"])[1];
+  const ext = (u.pathname.match(/\.(\w+)$/) || [, u.searchParams.get("format") || "jpg"])[1];
   const path = u.pathname.replace(/\.\w+$/, "");
   const q = orig ? `?format=${ext}&name=orig` : `?format=${ext}&name=small`;
   return `${PROXY_MEDIA}${path}${q}`;
 }
 
-function photosFrom(data) {
-  const out = [];
-  const seen = new Set();
-  const push = (url, width, height) => {
-    if (!url || seen.has(url)) return;
-    seen.add(url);
-    out.push({ url, width: width || 0, height: height || 0 });
-  };
+/* Una foto di un post è un indirizzo pbs.twimg.com/media/…; le copertine dei
+   video stanno sotto altri percorsi e restano fuori. */
+const PHOTO = /^https?:\/\/pbs\.twimg\.com\/media\/[\w-]+/;
 
-  /* mediaDetails ha anche le foto dei post con più media e le copertine dei
-     video; photos ha solo le immagini vere. Si prendono tutte e due e si
-     tolgono i doppioni. */
-  for (const m of data?.mediaDetails || []) {
-    if (m.type === "photo") push(m.media_url_https, m.original_info?.width, m.original_info?.height);
-  }
-  for (const p of data?.photos || []) push(p.url, p.width, p.height);
-  return out;
+/* Invece di dipendere dalla forma esatta della risposta di ciascun servizio,
+   si cercano gli indirizzi delle foto ovunque stiano nel JSON. Così regge
+   tutti e due i servizi, e anche un loro cambio di struttura. Le misure si
+   prendono dall'oggetto che contiene l'indirizzo, quando ci sono. */
+function photosFrom(data) {
+  const found = new Map(); // chiave della foto → { url, width, height }
+  const dims = (o) => ({
+    width: o.width || o.size?.width || o.original_info?.width || 0,
+    height: o.height || o.size?.height || o.original_info?.height || 0,
+  });
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    for (const v of Object.values(node)) {
+      if (typeof v === "string" && PHOTO.test(v)) {
+        const key = v.match(PHOTO)[0].replace(/\.\w+$/, "");
+        const d = dims(node);
+        const prev = found.get(key);
+        if (!prev) found.set(key, { url: v, ...d });
+        else if (!prev.width && d.width) found.set(key, { ...prev, ...d });
+      } else if (v && typeof v === "object") {
+        visit(v);
+      }
+    }
+  };
+  visit(data);
+  return [...found.values()];
 }
 
-/* Torna { author, handle, text, photos } oppure lancia con un motivo leggibile. */
-export async function loadPost(id) {
-  const url = `${PROXY_POST}/tweet-result?id=${id}&token=${token(id)}&lang=it`;
+/* Le due fonti, ognuna provata prima direttamente e poi dal nostro dominio. */
+const SOURCES = [
+  { name: "FxTwitter", direct: (id) => `https://api.fxtwitter.com/status/${id}`, proxy: (id) => `/x-fx/status/${id}` },
+  { name: "VxTwitter", direct: (id) => `https://api.vxtwitter.com/Twitter/status/${id}`, proxy: (id) => `/x-vx/Twitter/status/${id}` },
+];
+
+async function tryJson(url) {
   let res;
   try {
     res = await fetch(url);
   } catch {
-    throw new Error("non riesco a contattare il server: manca il blocco /x-post nel Caddyfile?");
+    return { fail: "non raggiungibile" }; // di solito CORS, o proxy mancante
   }
-  /* Il corpo si legge sempre prima di decidere, anche sui 404.
-     Senza il blocco /x-post nel Caddyfile, la richiesta finisce al file_server
-     che risponde 404 con una pagina HTML: identica, da fuori, a un 404 di X
-     per un post cancellato. Distinguere i due casi è tutto, perché la cosa da
-     fare è opposta. */
   const body = await res.text();
-  let data = null;
   try {
-    data = JSON.parse(body);
+    return { status: res.status, data: JSON.parse(body) };
   } catch {
-    /* non è JSON: non ha risposto X */
+    return { fail: `${res.status}, risposta non JSON` };
+  }
+}
+
+function pick(data, paths) {
+  for (const path of paths) {
+    const v = path.split(".").reduce((o, k) => (o == null ? o : o[k]), data);
+    if (typeof v === "string" && v) return v;
+  }
+  return "";
+}
+
+/* Torna { author, handle, text, photos } oppure lancia con un motivo leggibile. */
+export async function loadPost(id) {
+  const tried = [];
+  let notFound = false;
+
+  for (const src of SOURCES) {
+    for (const [how, url] of [["diretto", src.direct(id)], ["via sito", src.proxy(id)]]) {
+      const r = await tryJson(url);
+      if (r.fail) {
+        tried.push(`${src.name} ${how}: ${r.fail}`);
+        continue;
+      }
+      const photos = photosFrom(r.data);
+      if (r.status === 404 || r.data?.code === 404) {
+        notFound = true;
+        tried.push(`${src.name} ${how}: post non trovato`);
+        break; // inutile riprovare la stessa fonte dall'altra strada
+      }
+      if (r.status >= 400) {
+        tried.push(`${src.name} ${how}: ${r.status}`);
+        continue;
+      }
+      return {
+        id,
+        source: src.name,
+        author: pick(r.data, ["tweet.author.name", "user_name", "author.name"]),
+        handle: pick(r.data, ["tweet.author.screen_name", "user_screen_name", "author.screen_name"]),
+        text: pick(r.data, ["tweet.text", "text"]).replace(/https:\/\/t\.co\/\w+\s*$/, "").trim(),
+        photos,
+      };
+    }
   }
 
-  if (data === null) {
-    throw new Error(
-      res.status === 404
-        ? "il proxy /x-post non sta inoltrando (404 dal sito, non da X): manca il blocco nel Caddyfile"
-        : `il proxy /x-post ha risposto ${res.status} con qualcosa che non è JSON`
-    );
+  if (notFound) {
+    throw new Error("post non trovato: cancellato, protetto, o di un account privato");
   }
-
-  if (res.status === 404 || data.__typename === "TweetTombstone" || data.tombstone) {
-    throw new Error("post non trovato su X: cancellato, protetto, o di un account privato");
-  }
-  if (!res.ok) throw new Error(`X ha risposto ${res.status}`);
-
-  const photos = photosFrom(data);
-  return {
-    id,
-    author: data?.user?.name || "",
-    handle: data?.user?.screen_name || "",
-    text: (data?.text || "").replace(/https:\/\/t\.co\/\w+\s*$/, "").trim(),
-    photos,
-  };
+  throw new Error(`nessuna fonte ha risposto (${tried.join(" · ")})`);
 }
 
 /* Scarica una foto e la impacchetta come File, pronta per il salvataggio.
