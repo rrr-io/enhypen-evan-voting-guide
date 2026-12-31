@@ -150,7 +150,7 @@ export const EVENTS = [
   {
     id: "kpop-07",
     show: "kpop",
-    apps: ["mubeat"],git
+    apps: ["mubeat"],
     episode: "2026-12-07T18:00:00+09:00",
     prevote: { start: "2026-12-03T12:00:00+09:00", end: "2026-12-05T12:00:00+09:00" },
     liveVote: true,
