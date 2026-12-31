@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MODES, SCALES } from "./lib/frame";
+import { MODES, SCALES, scratchCanvas, present } from "./lib/frame";
 import { composeVideo, previewFrame, outputSize, bitrateFor, MAX_WIDTH } from "./lib/video";
 import SaveButton from "./SaveButton";
 import TemplatePicker, { useTemplateChoice } from "./TemplatePicker";
@@ -47,8 +47,13 @@ export default function VideoPosts() {
   useEffect(() => {
     if (!file || !canvasRef.current) return;
     let alive = true;
-    previewFrame(canvasRef.current, file, opts)
-      .then((got) => alive && setInfo(got))
+    const scratch = scratchCanvas();
+    previewFrame(scratch, file, opts)
+      .then((got) => {
+        if (!alive || !canvasRef.current) return;
+        present(canvasRef.current, scratch);
+        setInfo(got);
+      })
       .catch((err) => {
         if (!alive) return;
         setNote(`Non riesco ad aprire il video: ${err.message}`);

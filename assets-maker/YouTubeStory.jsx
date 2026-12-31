@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { composeYouTube, canvasToFile, readImage } from "./lib/compose";
-import { SCALES } from "./lib/frame";
+import { SCALES, scratchCanvas, present } from "./lib/frame";
 import { videoId, loadThumb, canExport, thumbFile } from "./lib/youtube";
 import SaveButton from "./SaveButton";
 import TemplatePicker, { useTemplateChoice } from "./TemplatePicker";
@@ -45,14 +45,17 @@ export default function YouTubeStory() {
   useEffect(() => {
     if (!ref.current) return;
     let alive = true;
-    composeYouTube(ref.current, {
+    const scratch = scratchCanvas();
+    composeYouTube(scratch, {
       image: thumb?.image,
       scale,
       title,
       eyebrow: builtin ? eyebrow : "",
       template,
     }).then(() => {
-      if (alive) setBlocked(!canExport(ref.current));
+      if (!alive || !ref.current) return;
+      present(ref.current, scratch);
+      setBlocked(!canExport(ref.current));
     });
     return () => {
       alive = false;

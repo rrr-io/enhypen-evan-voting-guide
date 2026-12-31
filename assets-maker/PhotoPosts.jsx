@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { composePhoto, canvasToFile, readImage, sourceQuality, FITS } from "./lib/compose";
-import { FORMATS, SCALES, MODES } from "./lib/frame";
+import { FORMATS, SCALES, MODES, scratchCanvas, present } from "./lib/frame";
 import SaveButton from "./SaveButton";
 import TemplatePicker, { useTemplateChoice } from "./TemplatePicker";
 
@@ -209,7 +209,8 @@ function Preview({ item, index, format, scale, fit, mode, eyebrow, template, onR
   useEffect(() => {
     if (!ref.current || !item.image) return;
     let alive = true;
-    composePhoto(ref.current, {
+    const scratch = scratchCanvas();
+    composePhoto(scratch, {
       image: item.image,
       format,
       scale,
@@ -219,7 +220,9 @@ function Preview({ item, index, format, scale, fit, mode, eyebrow, template, onR
       seed: index,
       template,
     }).then(({ media }) => {
-      if (alive) setQuality(sourceQuality(item.image, media, fit));
+      if (!alive || !ref.current) return;
+      present(ref.current, scratch);
+      setQuality(sourceQuality(item.image, media, fit));
     });
     return () => {
       alive = false;

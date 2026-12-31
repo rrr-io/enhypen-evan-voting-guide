@@ -188,6 +188,35 @@ export function clipTo(ctx, box) {
   ctx.clip();
 }
 
+/* Le grafiche si scaricano una volta sola: ogni ridisegno dell'anteprima
+   riusa la stessa immagine invece di richiederla. */
+const templateCache = new Map();
+function loadTemplate(src) {
+  if (!templateCache.has(src)) {
+    const p = loadImage(assetUrl(src)).then((img) => {
+      if (!img) templateCache.delete(src); // se fallisce si riprova la volta dopo
+      return img;
+    });
+    templateCache.set(src, p);
+  }
+  return templateCache.get(src);
+}
+
+/* Le anteprime si ridisegnano a ogni modifica, e ogni disegno aspetta
+   qualcosa (la grafica, i font): uno partito prima può finire dopo. Per
+   questo si disegna su un canvas a parte e si copia su quello visibile solo
+   se nel frattempo non ne è partito un altro. La copia è pixel per pixel,
+   alla stessa misura: nessuna perdita. */
+export function scratchCanvas() {
+  return document.createElement("canvas");
+}
+
+export function present(target, source) {
+  target.width = source.width;
+  target.height = source.height;
+  target.getContext("2d").drawImage(source, 0, 0);
+}
+
 export async function enItaliaLogo() {
   return loadImage(assetUrl("icons/enitalia.png"));
 }
@@ -204,7 +233,7 @@ export async function drawTemplate(
      c'è niente da aggiungere. Se il file non si carica si ripiega sui
      fiorellini invece di uscire con una card vuota. */
   if (template && template.src) {
-    const img = await loadImage(assetUrl(template.src));
+    const img = await loadTemplate(template.src);
     if (img) {
       ctx.drawImage(img, 0, 0, f.w, f.h);
       const k = f.w / template.w;
