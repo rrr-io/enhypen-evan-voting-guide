@@ -176,16 +176,20 @@ credito, non a toglierlo.
 
 ## Le grafiche
 
-Ogni scheda ha la riga **Grafica**. Di base si parte dalle grafiche Blood
-Saga; i fiorellini di prima restano selezionabili in fondo alla lista.
+Ogni scheda ha il menu a tendina **Grafica**, con le opzioni raggruppate per
+stile. Di base si parte dalle grafiche Blood Saga; le altre sono opzioni.
 
-| Formato | Grafiche |
-| --- | --- |
-| Post 4:5 | Onda (predefinita), Biglietto, Fiorellini |
-| Storia 9:16 | News (predefinita), Info, Update, Promo, Biglietto, Fiorellini |
+| Stile | Post 4:5 | Storia 9:16 |
+| --- | --- | --- |
+| ENHYPEN · Blood Saga | Onda (predefinita), Biglietto | News (predefinita), Info, Update, Promo, Biglietto |
+| ENHYPEN · Fiorellini | Fiorellini | Fiorellini |
+| EVAN · Death of Me | Death of Me | Death of Me |
 
-Le grafiche Blood Saga sono PNG in `public/templates/`, a 2160 px di
-larghezza: il doppio di 1080, quindi anche a 1440 px vengono solo ridotte.
+Le grafiche sono PNG in `public/templates/`. Le Blood Saga sono a 2160 px di
+larghezza, il doppio di 1080, quindi anche a 1440 px vengono solo ridotte.
+Quelle EVAN sono a 1080 px: a 1440 lo sfondo viene ingrandito e si ammorbidisce
+un po' (le foto no). Con una versione a 2160 px basta sostituire il file e
+aggiornare `w`, `h` e `media` in `templates.js`.
 Logo, onda e scritte sono già nel disegno; foto e video vanno nella zona
 libera (tra il logo e l'onda, o dentro il biglietto). Per questo la cornice
 adattiva e la scritta sopra compaiono solo con i fiorellini.
@@ -196,8 +200,9 @@ oppure *Riempie, taglia i bordi*.
 
 **Aggiungere una grafica.** Il file va in `public/templates/` con un nome
 senza spazi né accenti, poi una riga in `assets-maker/lib/templates.js` con
-la misura del file e la zona libera, `media: [x1, y1, x2, y2]` in pixel del
-file. La prima grafica della lista di un formato è quella predefinita.
+la misura del file, la zona libera (`media: [x1, y1, x2, y2]` in pixel del
+file) e il `group`, cioè lo stile sotto cui compare nel menu. La prima grafica
+della lista di un formato è quella predefinita.
 
 I due file *Logo A3* del pacchetto non sono sfondi da card, quindi non sono
 nella lista.

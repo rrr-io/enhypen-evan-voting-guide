@@ -15,31 +15,36 @@ export function useTemplateChoice() {
   return [pick, set];
 }
 
+/* Menu a tendina, con le grafiche raggruppate per stile (ENHYPEN Blood
+   Saga, fiorellini, EVAN…): con tante opzioni i chip non ci stavano più. */
 export default function TemplatePicker({ format, value, onChange }) {
+  const groups = [];
+  for (const t of templatesFor(format)) {
+    let g = groups.find((x) => x.name === t.group);
+    if (!g) groups.push((g = { name: t.group, items: [] }));
+    g.items.push(t);
+  }
   return (
     <div className="row">
       <span className="row-label">Grafica</span>
-      <div className="chips tpl-chips">
-        {templatesFor(format).map((t) => {
-          const on = t.id === value.id;
-          return (
-            <button
-              key={t.id}
-              className={`chip tpl-chip ${on ? "chip-on" : ""}`}
-              aria-pressed={on}
-              onClick={() => onChange(t.id)}
-            >
-              {t.src ? (
-                <img src={assetUrl(t.src)} alt="" loading="lazy" />
-              ) : (
-                <span className="tpl-flowers" aria-hidden="true">
-                  ✿
-                </span>
-              )}
-              {t.label}
-            </button>
-          );
-        })}
+      <div className="tpl-pick">
+        <select
+          className="select"
+          value={value.id}
+          aria-label="Grafica"
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {groups.map((g) => (
+            <optgroup key={g.name} label={g.name}>
+              {g.items.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        {value.src && <img className="tpl-thumb" src={assetUrl(value.src)} alt="" />}
       </div>
     </div>
   );
