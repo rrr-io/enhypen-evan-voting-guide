@@ -198,6 +198,29 @@ h1 {
   outline-offset: 2px;
 }
 
+/* Scelta della grafica: chip con la miniatura del template. */
+.tpl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 13px 4px 4px;
+  border-radius: 10px;
+}
+
+.tpl-chip img,
+.tpl-flowers {
+  width: 28px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  font-size: 16px;
+  color: #c2185b;
+}
+
 .text {
   width: 100%;
   font-family: "Instrument Sans", sans-serif;

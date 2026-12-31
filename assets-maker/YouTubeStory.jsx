@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { composeYouTube, canvasToFile, readImage } from "./lib/compose";
 import { SCALES } from "./lib/frame";
-import { videoId, loadThumb, canExport } from "./lib/youtube";
+import { videoId, loadThumb, canExport, thumbFile } from "./lib/youtube";
 import SaveButton from "./SaveButton";
+import TemplatePicker, { useTemplateChoice } from "./TemplatePicker";
 
 /* Incolli il link, esce la storia con la miniatura già dentro. */
 
@@ -15,6 +16,9 @@ export default function YouTubeStory() {
   const [state, setState] = useState("vuoto"); // vuoto | cerco | pronto | fallito
   const [blocked, setBlocked] = useState(false);
   const [note, setNote] = useState("");
+  const [pickTemplate, setTemplate] = useTemplateChoice();
+  const template = pickTemplate("story");
+  const builtin = !template.src;
   const ref = useRef(null);
   const dropRef = useRef(null);
 
@@ -41,13 +45,19 @@ export default function YouTubeStory() {
   useEffect(() => {
     if (!ref.current) return;
     let alive = true;
-    composeYouTube(ref.current, { image: thumb?.image, scale, title, eyebrow }).then(() => {
+    composeYouTube(ref.current, {
+      image: thumb?.image,
+      scale,
+      title,
+      eyebrow: builtin ? eyebrow : "",
+      template,
+    }).then(() => {
       if (alive) setBlocked(!canExport(ref.current));
     });
     return () => {
       alive = false;
     };
-  }, [thumb, scale, title, eyebrow]);
+  }, [thumb, scale, title, eyebrow, builtin, template]);
 
   const prepare = async () => {
     const file = await canvasToFile(ref.current, `enhypenitalia-storia-${id || "video"}`);
@@ -55,11 +65,13 @@ export default function YouTubeStory() {
     return [file];
   };
 
+  const prepareThumb = async () => [await thumbFile(thumb, id)];
+
   const manual = async (fileList) => {
     const file = [...fileList].find((f) => f.type.startsWith("image/"));
     if (!file) return;
     try {
-      setThumb({ image: await readImage(file), name: file.name, origin: "a mano" });
+      setThumb({ image: await readImage(file), name: file.name, origin: "a mano", file });
       setState("pronto");
     } catch (err) {
       setNote(err.message);
@@ -89,15 +101,22 @@ export default function YouTubeStory() {
             onChange={(e) => setTitle(e.target.value)}
           />
         </Row>
-        <Row label="Scritta sopra">
-          <input
-            className="text"
-            type="text"
-            value={eyebrow}
-            maxLength={40}
-            onChange={(e) => setEyebrow(e.target.value)}
-          />
-        </Row>
+        <TemplatePicker
+          format="story"
+          value={template}
+          onChange={(tid) => setTemplate("story", tid)}
+        />
+        {builtin && (
+          <Row label="Scritta sopra">
+            <input
+              className="text"
+              type="text"
+              value={eyebrow}
+              maxLength={40}
+              onChange={(e) => setEyebrow(e.target.value)}
+            />
+          </Row>
+        )}
         <Row label="Risoluzione">
           <div className="chips">
             {SCALES.map((s) => (
@@ -167,9 +186,21 @@ export default function YouTubeStory() {
 
       <SaveButton
         prepare={prepare}
-        resetKey={`${id}:${scale}:${title}:${eyebrow}:${thumb?.name || ""}`}
+        resetKey={`${id}:${template.id}:${scale}:${title}:${eyebrow}:${thumb?.name || ""}`}
         disabled={!thumb}
         idleLabel="Prepara la storia"
+      />
+
+      {/* Solo la miniatura, alla risoluzione originale di YouTube. */}
+      <SaveButton
+        prepare={prepareThumb}
+        resetKey={`thumb:${id}:${thumb?.name || ""}`}
+        disabled={!thumb}
+        idleLabel={
+          thumb
+            ? `Scarica solo la miniatura · ${thumb.image.width}×${thumb.image.height}`
+            : "Scarica solo la miniatura"
+        }
       />
       {note && <p className="note">{note}</p>}
     </section>

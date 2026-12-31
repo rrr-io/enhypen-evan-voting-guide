@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MODES, SCALES } from "./lib/frame";
 import { composeVideo, previewFrame, outputSize, bitrateFor, MAX_WIDTH } from "./lib/video";
 import SaveButton from "./SaveButton";
+import TemplatePicker, { useTemplateChoice } from "./TemplatePicker";
 
 /* Un video dentro il template. La misura d'uscita la detta il video. */
 
@@ -12,41 +13,55 @@ export default function VideoPosts() {
   const [maxWidth, setMaxWidth] = useState(1080);
   const [mode, setMode] = useState("adatta");
   const [eyebrow, setEyebrow] = useState("");
+  /* Sulle grafiche Blood Saga la zona è fissa: di base il video ci entra
+     tutto, senza tagli. */
+  const [fit, setFit] = useState("contain");
+  const [pickTemplate, setTemplate] = useTemplateChoice();
+  const template = pickTemplate(format);
+  const builtin = !template.src;
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [note, setNote] = useState("");
   const canvasRef = useRef(null);
   const inputRef = useRef(null);
 
-  const pick = async (list) => {
+  // i fiorellini hanno la cornice adattiva, che non taglia mai: l'inquadratura vale per le grafiche
+  const opts = {
+    format,
+    maxWidth,
+    mode,
+    eyebrow: builtin ? eyebrow : "",
+    fit: builtin ? "cover" : fit,
+    template,
+  };
+
+  const pick = (list) => {
     const f = [...list].find((x) => x.type.startsWith("video/"));
     if (!f) return;
     setFile(f);
     setResult(null);
     setNote("");
-    try {
-      const got = await previewFrame(canvasRef.current, f, { format, maxWidth, mode, eyebrow });
-      setInfo(got);
-    } catch (err) {
-      setNote(`Non riesco ad aprire il video: ${err.message}`);
-      setInfo(null);
-    }
   };
 
-  const repaint = async (next = {}) => {
-    if (!file) return;
-    const opts = { format, maxWidth, mode, eyebrow, ...next };
-    try {
-      setInfo(await previewFrame(canvasRef.current, file, opts));
-    } catch (err) {
-      setNote(err.message);
-    }
-  };
+  /* L'anteprima si ridisegna da sola a ogni cambio di file o impostazione. */
+  useEffect(() => {
+    if (!file || !canvasRef.current) return;
+    let alive = true;
+    previewFrame(canvasRef.current, file, opts)
+      .then((got) => alive && setInfo(got))
+      .catch((err) => {
+        if (!alive) return;
+        setNote(`Non riesco ad aprire il video: ${err.message}`);
+        setInfo(null);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, format, maxWidth, mode, eyebrow, fit, template]);
 
-  const set = (setter, key) => (v) => {
-    setter(v);
-    repaint({ [key]: v });
-  };
+  // cambiate le impostazioni, il video già composto non corrisponde più
+  useEffect(() => setResult(null), [format, maxWidth, mode, eyebrow, fit, template]);
 
   const run = async () => {
     if (!file) return;
@@ -54,7 +69,7 @@ export default function VideoPosts() {
     setNote("");
     setResult(null);
     try {
-      const out = await composeVideo(file, { format, maxWidth, mode, eyebrow }, setProgress);
+      const out = await composeVideo(file, opts, setProgress);
       setResult(out);
       setNote(
         `${out.width}×${out.height}, ${out.frames} fotogrammi, ${Math.round(
@@ -88,7 +103,7 @@ export default function VideoPosts() {
       >
         <strong>{file ? file.name : "Scegli un video"}</strong>
         <span>
-          o trascinalo qui · la cornice si adatta al video, non il contrario
+          o trascinalo qui · con i fiorellini la cornice si adatta al video
         </span>
         <input
           ref={inputRef}
@@ -106,40 +121,53 @@ export default function VideoPosts() {
         <Row label="Formato">
           <Chips
             value={format}
-            onChange={set(setFormat, "format")}
+            onChange={setFormat}
             options={[
               ["story", "Storia 9:16"],
               ["post", "Post 4:5"],
             ]}
           />
         </Row>
-        <Row label="Cornice">
-          <Chips
-            value={mode}
-            onChange={set(setMode, "mode")}
-            options={MODES.map((m) => [m.id, m.label])}
-          />
-        </Row>
+        <TemplatePicker format={format} value={template} onChange={(id) => setTemplate(format, id)} />
+        {builtin ? (
+          <Row label="Cornice">
+            <Chips
+              value={mode}
+              onChange={setMode}
+              options={MODES.map((m) => [m.id, m.label])}
+            />
+          </Row>
+        ) : (
+          <Row label="Inquadratura">
+            <Chips
+              value={fit}
+              onChange={setFit}
+              options={[
+                ["contain", "Tutto il video"],
+                ["cover", "Riempie, taglia i bordi"],
+              ]}
+            />
+          </Row>
+        )}
         <Row label="Larghezza max">
           <Chips
             value={maxWidth}
-            onChange={set(setMaxWidth, "maxWidth")}
+            onChange={setMaxWidth}
             options={SCALES.map((s) => [MAX_WIDTH[s.k], s.label])}
           />
         </Row>
-        <Row label="Scritta sopra">
-          <input
-            className="text"
-            type="text"
-            value={eyebrow}
-            placeholder="facoltativa"
-            maxLength={40}
-            onChange={(e) => {
-              setEyebrow(e.target.value);
-              repaint({ eyebrow: e.target.value });
-            }}
-          />
-        </Row>
+        {builtin && (
+          <Row label="Scritta sopra">
+            <input
+              className="text"
+              type="text"
+              value={eyebrow}
+              placeholder="facoltativa"
+              maxLength={40}
+              onChange={(e) => setEyebrow(e.target.value)}
+            />
+          </Row>
+        )}
       </div>
 
       {src && (

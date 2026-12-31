@@ -83,3 +83,18 @@ export function canExport(canvas) {
     return false;
   }
 }
+
+/* La miniatura così com'è, per salvarla senza la storia intorno. Si prendono
+   i byte originali del JPEG di YouTube (niente ricodifica, niente perdita):
+   la foto è già in cache, quindi la richiesta non costa nulla. Se l'hai
+   messa tu a mano torna il tuo file identico. */
+export async function thumbFile(thumb, id) {
+  if (!thumb) throw new Error("manca la miniatura");
+  if (thumb.file) return thumb.file;
+  const res = await fetch(thumb.image.src);
+  if (!res.ok) throw new Error(`la miniatura non si scarica (${res.status})`);
+  const blob = await res.blob();
+  const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+  const ext = type === "image/webp" ? "webp" : type === "image/png" ? "png" : "jpg";
+  return new File([blob], `youtube-${id || "video"}-${thumb.name}.${ext}`, { type });
+}

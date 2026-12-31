@@ -17,7 +17,8 @@ sequenza sono allineati fra loro. Poi **un solo pulsante salva tutto**.
 a lui invece del contrario. Esce un MP4 pronto da caricare.
 
 **Storia da YouTube.** Incolli il link, la miniatura del video entra nella
-storia con, se vuoi, il titolo sotto.
+storia con, se vuoi, il titolo sotto. C'è anche **Scarica solo la miniatura**,
+che salva il JPEG di YouTube così com'è: stessi byte, nessuna ricodifica.
 
 **Foto da X.** Incolli il link di un post e scarichi le sue foto alla
 risoluzione originale, tutte insieme in galleria. Si possono escludere quelle
@@ -173,6 +174,34 @@ Due limiti: funziona solo sui **post pubblici**, e prende solo le **foto**.
 Le foto restano di chi le ha scattate: la pagina serve a ripubblicarle dando
 credito, non a toglierlo.
 
+## Le grafiche
+
+Ogni scheda ha la riga **Grafica**. Di base si parte dalle grafiche Blood
+Saga; i fiorellini di prima restano selezionabili in fondo alla lista.
+
+| Formato | Grafiche |
+| --- | --- |
+| Post 4:5 | Onda (predefinita), Biglietto, Fiorellini |
+| Storia 9:16 | News (predefinita), Info, Update, Promo, Biglietto, Fiorellini |
+
+Le grafiche Blood Saga sono PNG in `public/templates/`, a 2160 px di
+larghezza: il doppio di 1080, quindi anche a 1440 px vengono solo ridotte.
+Logo, onda e scritte sono già nel disegno; foto e video vanno nella zona
+libera (tra il logo e l'onda, o dentro il biglietto). Per questo la cornice
+adattiva e la scritta sopra compaiono solo con i fiorellini.
+
+Nei video, con le grafiche Blood Saga c'è **Inquadratura**: *Tutto il video*
+(predefinito, il video entra intero e attorno resta lo sfondo della grafica)
+oppure *Riempie, taglia i bordi*.
+
+**Aggiungere una grafica.** Il file va in `public/templates/` con un nome
+senza spazi né accenti, poi una riga in `assets-maker/lib/templates.js` con
+la misura del file e la zona libera, `media: [x1, y1, x2, y2]` in pixel del
+file. La prima grafica della lista di un formato è quella predefinita.
+
+I due file *Logo A3* del pacchetto non sono sfondi da card, quindi non sono
+nella lista.
+
 ## Sulla risoluzione
 
 - Il template è disegnato su canvas, quindi si ridimensiona senza perdere
@@ -182,8 +211,10 @@ credito, non a toglierlo.
 - **La sorgente non viene mai ingrandita.** Se una foto è più piccola
   dell'area in cui deve stare, sotto l'anteprima compare di quanto verrebbe
   gonfiata, invece di farlo di nascosto.
-- La miniatura di YouTube è 1280×720: l'area del template è 888 px a 1080 e
-  1184 px a 1440, quindi resta sempre una riduzione, mai un ingrandimento.
+- La miniatura di YouTube è 1280×720: l'area dei fiorellini è 888 px a 1080 e
+  1184 px a 1440, quindi resta sempre una riduzione. Con le grafiche Blood
+  Saga l'area è larga 1080 o 1440 px: a 1440 la miniatura resta a 1280 px,
+  centrata, e non viene ingrandita.
 - **A tutto schermo** conserva più pixel di **con cornice**, perché la foto non
   viene rimpicciolita per far posto ai margini. Se la definizione conta più
   della cornice, è quella l'opzione.
@@ -246,7 +277,7 @@ quindi le riprese molto luminose perdono un po' di brillantezza.
 Serve un browser con WebCodecs: Chrome ed Edge da anni, Safari dalla 26. Su un
 iPhone aggiornato funziona.
 
-## La cornice adattiva
+## La cornice adattiva (fiorellini)
 
 In fondo c'è solo la firma ENHYPEN ITALIA. Il `drawFooter` condiviso con il
 sito stampa sopra anche l'indirizzo del dominio: su un post da condividere non

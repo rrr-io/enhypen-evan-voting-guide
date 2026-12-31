@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { composePhoto, canvasToFile, readImage, sourceQuality, FITS } from "./lib/compose";
 import { FORMATS, SCALES, MODES } from "./lib/frame";
 import SaveButton from "./SaveButton";
+import TemplatePicker, { useTemplateChoice } from "./TemplatePicker";
 
 /* Carichi N foto, escono N post con lo stesso template e la stessa inquadratura,
    e si salvano tutti insieme. */
@@ -15,6 +16,9 @@ export default function PhotoPosts() {
   const [fit, setFit] = useState(FITS.cover);
   const [mode, setMode] = useState("adatta");
   const [eyebrow, setEyebrow] = useState("");
+  const [pickTemplate, setTemplate] = useTemplateChoice();
+  const template = pickTemplate(format);
+  const builtin = !template.src; // solo i fiorellini hanno cornice adattiva e scritta
   const fileRef = useRef(null);
 
   const add = useCallback(async (fileList) => {
@@ -44,7 +48,16 @@ export default function PhotoPosts() {
     const out = [];
     for (const [i, item] of items.entries()) {
       if (!item.image) continue;
-      await composePhoto(canvas, { image: item.image, format, scale, fit, mode, eyebrow, seed: i });
+      await composePhoto(canvas, {
+        image: item.image,
+        format,
+        scale,
+        fit,
+        mode,
+        eyebrow,
+        seed: i,
+        template,
+      });
       const name = `enhypenitalia-${format}-${String(i + 1).padStart(2, "0")}`;
       const file = await canvasToFile(canvas, name);
       if (file) out.push(file);
@@ -108,23 +121,28 @@ export default function PhotoPosts() {
             ]}
           />
         </Row>
-        <Row label="Template">
-          <Chips
-            value={mode}
-            onChange={setMode}
-            options={MODES.map((m) => [m.id, m.label])}
-          />
-        </Row>
-        <Row label="Scritta sopra">
-          <input
-            className="text"
-            type="text"
-            value={eyebrow}
-            placeholder="facoltativa, es. comeback day"
-            maxLength={40}
-            onChange={(e) => setEyebrow(e.target.value)}
-          />
-        </Row>
+        <TemplatePicker format={format} value={template} onChange={(id) => setTemplate(format, id)} />
+        {builtin && (
+          <>
+            <Row label="Cornice">
+              <Chips
+                value={mode}
+                onChange={setMode}
+                options={MODES.map((m) => [m.id, m.label])}
+              />
+            </Row>
+            <Row label="Scritta sopra">
+              <input
+                className="text"
+                type="text"
+                value={eyebrow}
+                placeholder="facoltativa, es. comeback day"
+                maxLength={40}
+                onChange={(e) => setEyebrow(e.target.value)}
+              />
+            </Row>
+          </>
+        )}
       </div>
 
       {ready.length > 0 && (
@@ -140,6 +158,7 @@ export default function PhotoPosts() {
                 fit={fit}
                 mode={mode}
                 eyebrow={eyebrow}
+                template={template}
                 onRemove={() => remove(item.id)}
               />
             ))}
@@ -147,7 +166,7 @@ export default function PhotoPosts() {
 
           <SaveButton
             prepare={render}
-            resetKey={`${format}:${scale}:${fit}:${mode}:${eyebrow}:${items.map((i) => i.id).join(",")}`}
+            resetKey={`${format}:${template.id}:${scale}:${fit}:${mode}:${eyebrow}:${items.map((i) => i.id).join(",")}`}
             count={ready.length}
             idleLabel={`Prepara ${ready.length} ${ready.length === 1 ? "immagine" : "immagini"}`}
           />
@@ -183,7 +202,7 @@ function Chips({ value, onChange, options }) {
   );
 }
 
-function Preview({ item, index, format, scale, fit, mode, eyebrow, onRemove }) {
+function Preview({ item, index, format, scale, fit, mode, eyebrow, template, onRemove }) {
   const ref = useRef(null);
   const [quality, setQuality] = useState(1);
 
@@ -198,13 +217,14 @@ function Preview({ item, index, format, scale, fit, mode, eyebrow, onRemove }) {
       mode,
       eyebrow,
       seed: index,
+      template,
     }).then(({ media }) => {
       if (alive) setQuality(sourceQuality(item.image, media, fit));
     });
     return () => {
       alive = false;
     };
-  }, [item.image, index, format, scale, fit, mode, eyebrow]);
+  }, [item.image, index, format, scale, fit, mode, eyebrow, template]);
 
   if (item.error) {
     return (

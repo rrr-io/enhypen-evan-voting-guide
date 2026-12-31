@@ -194,10 +194,38 @@ export async function enItaliaLogo() {
 
 /* Comodità per chi disegna una card sola: sfondo, geometria e cornice
    insieme, con il disegno della cornice rimandato a dopo il media. */
-export async function drawTemplate(ctx, f, { seed = 0, eyebrow = "", mode = "cornice", aspect = 1 } = {}) {
+export async function drawTemplate(
+  ctx,
+  f,
+  { seed = 0, eyebrow = "", mode = "cornice", aspect = 1, template = null } = {}
+) {
+  /* Una grafica Blood Saga: il PNG fa da sfondo, il media va nella sua zona
+     libera. Logo e scritte sono già nel disegno, quindi dopo il media non
+     c'è niente da aggiungere. Se il file non si carica si ripiega sui
+     fiorellini invece di uscire con una card vuota. */
+  if (template && template.src) {
+    const img = await loadImage(assetUrl(template.src));
+    if (img) {
+      ctx.drawImage(img, 0, 0, f.w, f.h);
+      const k = f.w / template.w;
+      const [x1, y1, x2, y2] = template.media;
+      const box = {
+        x: x1 * k,
+        y: y1 * k,
+        w: (x2 - x1) * k,
+        h: (y2 - y1) * k,
+        radius: (template.radius || 0) * k,
+        overlay: false,
+        bg: template.bg,
+        ink: template.ink,
+      };
+      return { media: box, finish: () => {}, clip: () => clipTo(ctx, box) };
+    }
+  }
+
   const logo = await enItaliaLogo();
   const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
-  const box = layout(f, { mode, aspect, logoH });
+  const box = { ...layout(f, { mode, aspect, logoH }), bg: "#FFFFFF", ink: "#141414" };
 
   paintBackground(ctx, f, seed);
 

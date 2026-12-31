@@ -47,6 +47,7 @@ import {
   coverRect,
   containRect,
   waitForFonts,
+  drawTemplate,
 } from "./frame";
 
 export const MAX_WIDTH = { 1: 1080, [4 / 3]: 1440 };
@@ -87,7 +88,15 @@ export async function probe(file) {
    onProgress riceve un numero da 0 a 1. */
 export async function composeVideo(
   file,
-  { format = "story", maxWidth = 1080, mode = "adatta", fit = "cover", eyebrow = "", seed = 0 } = {},
+  {
+    format = "story",
+    maxWidth = 1080,
+    mode = "adatta",
+    fit = "cover",
+    eyebrow = "",
+    seed = 0,
+    template = null,
+  } = {},
   onProgress = () => {}
 ) {
   const { input, video, audio, width, height, duration } = await probe(file);
@@ -97,20 +106,29 @@ export async function composeVideo(
   await waitForFonts();
   const logo = await enItaliaLogo();
   const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
-  const box = layout(f, { mode, aspect: width / height, logoH });
+  /* Con una grafica Blood Saga la zona del video è quella della grafica, e
+     la cornice adattiva non c'entra: esiste solo per i fiorellini. */
+  const raster = Boolean(template && template.src);
+  const m = raster ? "cornice" : mode;
 
   /* Due strati fissi: sotto lo sfondo, sopra logo e firma. Si disegnano una
-     volta e poi si incollano su ogni fotogramma. */
+     volta e poi si incollano su ogni fotogramma. Le grafiche Blood Saga hanno
+     già logo e scritte nel disegno, quindi lo strato sopra resta vuoto. */
   const make = (w, h) =>
     typeof OffscreenCanvas !== "undefined"
       ? new OffscreenCanvas(w, h)
       : Object.assign(document.createElement("canvas"), { width: w, height: h });
 
   const below = make(size.w, size.h);
-  paintBackground(below.getContext("2d"), f, seed);
-
   const above = make(size.w, size.h);
-  paintChrome(above.getContext("2d"), f, box, { logo, logoH, eyebrow });
+  let box;
+  if (raster) {
+    box = (await drawTemplate(below.getContext("2d"), f, { template })).media;
+  } else {
+    box = layout(f, { mode: m, aspect: width / height, logoH });
+    paintBackground(below.getContext("2d"), f, seed);
+    paintChrome(above.getContext("2d"), f, box, { logo, logoH, eyebrow });
+  }
 
   const canvas = make(size.w, size.h);
   const ctx = canvas.getContext("2d", { alpha: false });
@@ -148,7 +166,7 @@ export async function composeVideo(
     ctx.save();
     clipTo(ctx, box);
     const r =
-      fit === "contain" ? containRect(geom, box) : mode === "adatta" ? box : coverRect(geom, box);
+      fit === "contain" ? containRect(geom, box) : m === "adatta" ? box : coverRect(geom, box);
     sample.draw(ctx, r.x, r.y, r.w, r.h);
     ctx.restore();
     ctx.drawImage(above, 0, 0);
@@ -194,7 +212,17 @@ export async function composeVideo(
    senza aspettare tutta la codifica. */
 export async function previewFrame(canvas, file, opts = {}) {
   const { input, video, width, height } = await probe(file);
-  const { format = "story", maxWidth = 1080, mode = "adatta", eyebrow = "", seed = 0 } = opts;
+  const {
+    format = "story",
+    maxWidth = 1080,
+    mode = "adatta",
+    fit = "cover",
+    eyebrow = "",
+    seed = 0,
+    template = null,
+  } = opts;
+  const raster = Boolean(template && template.src);
+  const m = raster ? "cornice" : mode;
   const size = outputSize(width, height, format, maxWidth);
   const base = FORMATS[format] || FORMATS.post;
   const f = scaleFormat(base, size.w / base.w);
@@ -206,29 +234,35 @@ export async function previewFrame(canvas, file, opts = {}) {
   await waitForFonts();
   const logo = await enItaliaLogo();
   const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
-  const box = layout(f, { mode, aspect: width / height, logoH });
+  let box;
+  if (raster) {
+    box = (await drawTemplate(ctx, f, { template })).media;
+  } else {
+    box = layout(f, { mode: m, aspect: width / height, logoH });
+    paintBackground(ctx, f, seed);
+  }
 
-  paintBackground(ctx, f, seed);
+  const geom = { width, height };
+  const r = fit === "contain" ? containRect(geom, box) : m === "adatta" ? box : coverRect(geom, box);
 
   const sink = new VideoSampleSink(video);
   for await (const sample of sink.samples()) {
     ctx.save();
     clipTo(ctx, box);
-    const r = mode === "adatta" ? box : coverRect({ width, height }, box);
     sample.draw(ctx, r.x, r.y, r.w, r.h);
     ctx.restore();
     sample.close();
     break; // basta il primo
   }
 
-  paintChrome(ctx, f, box, { logo, logoH, eyebrow });
+  if (!raster) paintChrome(ctx, f, box, { logo, logoH, eyebrow });
   return {
     width: size.w,
     height: size.h,
     source: { width, height },
-    media: { w: Math.round(box.w), h: Math.round(box.h) },
+    media: { w: Math.round(Math.min(r.w, box.w)), h: Math.round(Math.min(r.h, box.h)) },
     /* Quanto del video sopravvive davvero: la larghezza a cui finisce
        disegnato diviso quella che aveva. Sotto 1 è una riduzione. */
-    videoScale: box.w / width,
+    videoScale: r.w / width,
   };
 }

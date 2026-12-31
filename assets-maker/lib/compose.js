@@ -21,7 +21,16 @@ export function sourceQuality(img, box, fit) {
 
 export async function composePhoto(
   canvas,
-  { image, format = "post", scale = 1, fit = FITS.cover, mode = "cornice", eyebrow = "", seed = 0 }
+  {
+    image,
+    format = "post",
+    scale = 1,
+    fit = FITS.cover,
+    mode = "cornice",
+    eyebrow = "",
+    seed = 0,
+    template = null,
+  }
 ) {
   const f = scaleFormat(FORMATS[format] || FORMATS.post, scale);
   canvas.width = Math.round(f.w);
@@ -32,22 +41,26 @@ export async function composePhoto(
 
   await waitForFonts();
   const aspect = image ? image.width / image.height : 1;
-  const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode, aspect });
+  /* La cornice adattiva esiste solo per i fiorellini: le grafiche Blood Saga
+     hanno la loro zona fissa. */
+  const raster = Boolean(template && template.src);
+  const m = raster ? "cornice" : mode;
+  const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode: m, aspect, template });
 
   if (image) {
     const box = tpl.media;
     /* Con la cornice adattiva il riquadro ha già le proporzioni della foto,
        quindi la si appoggia dentro senza tagliare niente. */
     const r =
-      mode === "adatta"
+      m === "adatta"
         ? box
         : fit === FITS.contain
         ? containRect(image, box)
         : coverRect(image, box);
     ctx.save();
     tpl.clip();
-    if (fit === FITS.contain && mode !== "adatta") {
-      ctx.fillStyle = "#FFFFFF";
+    if (fit === FITS.contain && m !== "adatta") {
+      ctx.fillStyle = box.bg || "#FFFFFF";
       ctx.fillRect(box.x, box.y, box.w, box.h);
     }
     ctx.drawImage(image, r.x, r.y, r.w, r.h);
@@ -66,7 +79,7 @@ export async function composePhoto(
    l'area resta sotto i 1280 della sorgente, quindi non si ingrandisce mai. */
 export async function composeYouTube(
   canvas,
-  { image, scale = 1, title = "", eyebrow = "", seed = 0 }
+  { image, scale = 1, title = "", eyebrow = "", seed = 0, template = null }
 ) {
   const f = scaleFormat(FORMATS.story, scale);
   canvas.width = Math.round(f.w);
@@ -76,7 +89,7 @@ export async function composeYouTube(
   ctx.imageSmoothingQuality = "high";
 
   await waitForFonts();
-  const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode: "cornice" });
+  const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode: "cornice", template });
   const box = tpl.media;
 
   if (image) {
@@ -117,7 +130,7 @@ export async function composeYouTube(
     if (titleLines.length) {
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.fillStyle = "#141414";
+      ctx.fillStyle = box.ink || "#141414"; // bianco sulle grafiche scure
       ctx.font = `600 ${titleSize}px 'Instrument Sans', sans-serif`;
       let ty = y + h + f.blockGap * 1.5 + titleSize * 0.8;
       for (const l of titleLines) {
