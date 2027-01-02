@@ -106,10 +106,9 @@ export async function composeVideo(
   await waitForFonts();
   const logo = await enItaliaLogo();
   const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
-  /* Con una grafica Blood Saga la zona del video è quella della grafica, e
-     la cornice adattiva non c'entra: esiste solo per i fiorellini. */
+  // le stesse tre modalità per fiorellini e grafiche PNG
   const raster = Boolean(template && template.src);
-  const m = raster ? "cornice" : mode;
+  const m = mode;
 
   /* Due strati fissi: sotto lo sfondo, sopra logo e firma. Si disegnano una
      volta e poi si incollano su ogni fotogramma. Le grafiche Blood Saga hanno
@@ -123,7 +122,8 @@ export async function composeVideo(
   const above = make(size.w, size.h);
   let box;
   if (raster) {
-    box = (await drawTemplate(below.getContext("2d"), f, { template })).media;
+    box = (await drawTemplate(below.getContext("2d"), f, { template, mode: m, aspect: width / height }))
+      .media;
   } else {
     box = layout(f, { mode: m, aspect: width / height, logoH });
     paintBackground(below.getContext("2d"), f, seed);
@@ -222,7 +222,7 @@ export async function previewFrame(canvas, file, opts = {}) {
     template = null,
   } = opts;
   const raster = Boolean(template && template.src);
-  const m = raster ? "cornice" : mode;
+  const m = mode;
   const size = outputSize(width, height, format, maxWidth);
   const base = FORMATS[format] || FORMATS.post;
   const f = scaleFormat(base, size.w / base.w);
@@ -236,7 +236,7 @@ export async function previewFrame(canvas, file, opts = {}) {
   const logoH = logo ? (logo.height / logo.width) * f.logoW : 0;
   let box;
   if (raster) {
-    box = (await drawTemplate(ctx, f, { template })).media;
+    box = (await drawTemplate(ctx, f, { template, mode: m, aspect: width / height })).media;
   } else {
     box = layout(f, { mode: m, aspect: width / height, logoH });
     paintBackground(ctx, f, seed);

@@ -18,7 +18,7 @@ export default function PhotoPosts() {
   const [eyebrow, setEyebrow] = useState("");
   const [pickTemplate, setTemplate] = useTemplateChoice();
   const template = pickTemplate(format);
-  const builtin = !template.src; // solo i fiorellini hanno cornice adattiva e scritta
+  const builtin = !template.src; // la scritta sopra c'è solo nei fiorellini: le grafiche PNG hanno già le loro
   const fileRef = useRef(null);
 
   const add = useCallback(async (fileList) => {
@@ -122,26 +122,24 @@ export default function PhotoPosts() {
           />
         </Row>
         <TemplatePicker format={format} value={template} onChange={(id) => setTemplate(format, id)} />
+        <Row label="Cornice">
+          <Chips
+            value={mode}
+            onChange={setMode}
+            options={MODES.map((m) => [m.id, m.label])}
+          />
+        </Row>
         {builtin && (
-          <>
-            <Row label="Cornice">
-              <Chips
-                value={mode}
-                onChange={setMode}
-                options={MODES.map((m) => [m.id, m.label])}
-              />
-            </Row>
-            <Row label="Scritta sopra">
-              <input
-                className="text"
-                type="text"
-                value={eyebrow}
-                placeholder="facoltativa, es. comeback day"
-                maxLength={40}
-                onChange={(e) => setEyebrow(e.target.value)}
-              />
-            </Row>
-          </>
+          <Row label="Scritta sopra">
+            <input
+              className="text"
+              type="text"
+              value={eyebrow}
+              placeholder="facoltativa, es. comeback day"
+              maxLength={40}
+              onChange={(e) => setEyebrow(e.target.value)}
+            />
+          </Row>
         )}
       </div>
 

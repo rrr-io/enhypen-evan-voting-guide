@@ -223,6 +223,55 @@ export async function enItaliaLogo() {
 
 /* Comodità per chi disegna una card sola: sfondo, geometria e cornice
    insieme, con il disegno della cornice rimandato a dopo il media. */
+/* Le tre modalità dei fiorellini, rifatte dentro la zona libera di una
+   grafica PNG (tra il logo e le scritte in basso):
+     - cornice fissa: riquadro con gli stessi margini ai lati dei fiorellini
+       (f.pad, 96 px su 1080) e gli angoli arrotondati, uguale su tutte le card;
+     - cornice adattiva: larga come la zona (quasi da bordo a bordo, come nei
+       fiorellini), alta quanto serve alla foto, centrata; se la foto è troppo
+       alta si stringe invece di tagliarla. La foto non si taglia mai;
+     - a tutto schermo: tutta la zona, da bordo a bordo. Logo e scritte delle
+       grafiche sono nel disegno, quindi restano visibili sopra e sotto. */
+export function rasterLayout(f, template, { mode = "cornice", aspect = 1 } = {}) {
+  const k = f.w / template.w;
+  const [x1, y1, x2, y2] = template.media;
+  const zone = { x: x1 * k, y: y1 * k, w: (x2 - x1) * k, h: (y2 - y1) * k };
+  const ownRadius = (template.radius || 0) * k;
+
+  if (mode === "pieno") return { ...zone, radius: ownRadius, overlay: false };
+
+  if (mode === "adatta") {
+    const left = Math.max(zone.x, f.frame);
+    const right = Math.min(zone.x + zone.w, f.w - f.frame);
+    let w = right - left;
+    let h = w / aspect;
+    if (h > zone.h) {
+      h = zone.h;
+      w = h * aspect;
+    }
+    return {
+      x: left + (right - left - w) / 2,
+      y: zone.y + (zone.h - h) / 2,
+      w,
+      h,
+      radius: Math.max(ownRadius, f.pad * 0.12),
+      overlay: false,
+    };
+  }
+
+  // "cornice"
+  const left = Math.max(zone.x, f.pad);
+  const right = Math.min(zone.x + zone.w, f.w - f.pad);
+  return {
+    x: left,
+    y: zone.y,
+    w: right - left,
+    h: zone.h,
+    radius: Math.max(ownRadius, f.pad * 0.16),
+    overlay: false,
+  };
+}
+
 export async function drawTemplate(
   ctx,
   f,
@@ -236,18 +285,7 @@ export async function drawTemplate(
     const img = await loadTemplate(template.src);
     if (img) {
       ctx.drawImage(img, 0, 0, f.w, f.h);
-      const k = f.w / template.w;
-      const [x1, y1, x2, y2] = template.media;
-      const box = {
-        x: x1 * k,
-        y: y1 * k,
-        w: (x2 - x1) * k,
-        h: (y2 - y1) * k,
-        radius: (template.radius || 0) * k,
-        overlay: false,
-        bg: template.bg,
-        ink: template.ink,
-      };
+      const box = { ...rasterLayout(f, template, { mode, aspect }), bg: template.bg, ink: template.ink };
       return { media: box, finish: () => {}, clip: () => clipTo(ctx, box) };
     }
   }

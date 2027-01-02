@@ -190,13 +190,19 @@ larghezza, il doppio di 1080, quindi anche a 1440 px vengono solo ridotte.
 Quelle EVAN sono a 1080 px: a 1440 lo sfondo viene ingrandito e si ammorbidisce
 un po' (le foto no). Con una versione a 2160 px basta sostituire il file e
 aggiornare `w`, `h` e `media` in `templates.js`.
-Logo, onda e scritte sono già nel disegno; foto e video vanno nella zona
-libera (tra il logo e l'onda, o dentro il biglietto). Per questo la cornice
-adattiva e la scritta sopra compaiono solo con i fiorellini.
+Logo, onda e scritte sono già nel disegno;
+foto e video vanno nella zona libera (tra il logo e le scritte in basso, o
+dentro il biglietto). La scritta sopra c'è solo con i fiorellini, perché le
+altre grafiche hanno già le loro.
 
-Nei video, con le grafiche Blood Saga c'è **Inquadratura**: *Tutto il video*
-(predefinito, il video entra intero e attorno resta lo sfondo della grafica)
-oppure *Riempie, taglia i bordi*.
+Le tre modalità di **Cornice** valgono per tutte le grafiche, e dentro la
+zona libera si comportano come con i fiorellini:
+
+- *Cornice adattiva*: larga quasi da bordo a bordo, alta quanto la foto o il
+  video, centrata. Non taglia mai; se la foto è troppo alta si stringe.
+- *Cornice fissa*: stesso riquadro su tutte le card, con 96 px di margine ai
+  lati (su 1080) e angoli arrotondati.
+- *A tutto schermo*: tutta la zona libera, da bordo a bordo.
 
 **Aggiungere una grafica.** Il file va in `public/templates/` con un nome
 senza spazi né accenti, poi una riga in `assets-maker/lib/templates.js` con
@@ -282,7 +288,7 @@ quindi le riprese molto luminose perdono un po' di brillantezza.
 Serve un browser con WebCodecs: Chrome ed Edge da anni, Safari dalla 26. Su un
 iPhone aggiornato funziona.
 
-## La cornice adattiva (fiorellini)
+## La cornice adattiva
 
 In fondo c'è solo la firma ENHYPEN ITALIA. Il `drawFooter` condiviso con il
 sito stampa sopra anche l'indirizzo del dominio: su un post da condividere non

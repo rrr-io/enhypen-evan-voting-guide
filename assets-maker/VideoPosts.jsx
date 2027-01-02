@@ -13,9 +13,6 @@ export default function VideoPosts() {
   const [maxWidth, setMaxWidth] = useState(1080);
   const [mode, setMode] = useState("adatta");
   const [eyebrow, setEyebrow] = useState("");
-  /* Sulle grafiche Blood Saga la zona è fissa: di base il video ci entra
-     tutto, senza tagli. */
-  const [fit, setFit] = useState("contain");
   const [pickTemplate, setTemplate] = useTemplateChoice();
   const template = pickTemplate(format);
   const builtin = !template.src;
@@ -25,15 +22,7 @@ export default function VideoPosts() {
   const canvasRef = useRef(null);
   const inputRef = useRef(null);
 
-  // i fiorellini hanno la cornice adattiva, che non taglia mai: l'inquadratura vale per le grafiche
-  const opts = {
-    format,
-    maxWidth,
-    mode,
-    eyebrow: builtin ? eyebrow : "",
-    fit: builtin ? "cover" : fit,
-    template,
-  };
+  const opts = { format, maxWidth, mode, eyebrow: builtin ? eyebrow : "", template };
 
   const pick = (list) => {
     const f = [...list].find((x) => x.type.startsWith("video/"));
@@ -63,10 +52,10 @@ export default function VideoPosts() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, format, maxWidth, mode, eyebrow, fit, template]);
+  }, [file, format, maxWidth, mode, eyebrow, template]);
 
   // cambiate le impostazioni, il video già composto non corrisponde più
-  useEffect(() => setResult(null), [format, maxWidth, mode, eyebrow, fit, template]);
+  useEffect(() => setResult(null), [format, maxWidth, mode, eyebrow, template]);
 
   const run = async () => {
     if (!file) return;
@@ -108,7 +97,7 @@ export default function VideoPosts() {
       >
         <strong>{file ? file.name : "Scegli un video"}</strong>
         <span>
-          o trascinalo qui · con i fiorellini la cornice si adatta al video
+          o trascinalo qui · la cornice si adatta al video, non il contrario
         </span>
         <input
           ref={inputRef}
@@ -134,26 +123,13 @@ export default function VideoPosts() {
           />
         </Row>
         <TemplatePicker format={format} value={template} onChange={(id) => setTemplate(format, id)} />
-        {builtin ? (
-          <Row label="Cornice">
-            <Chips
-              value={mode}
-              onChange={setMode}
-              options={MODES.map((m) => [m.id, m.label])}
-            />
-          </Row>
-        ) : (
-          <Row label="Inquadratura">
-            <Chips
-              value={fit}
-              onChange={setFit}
-              options={[
-                ["contain", "Tutto il video"],
-                ["cover", "Riempie, taglia i bordi"],
-              ]}
-            />
-          </Row>
-        )}
+        <Row label="Cornice">
+          <Chips
+            value={mode}
+            onChange={setMode}
+            options={MODES.map((m) => [m.id, m.label])}
+          />
+        </Row>
         <Row label="Larghezza max">
           <Chips
             value={maxWidth}

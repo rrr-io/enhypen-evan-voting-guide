@@ -41,10 +41,8 @@ export async function composePhoto(
 
   await waitForFonts();
   const aspect = image ? image.width / image.height : 1;
-  /* La cornice adattiva esiste solo per i fiorellini: le grafiche Blood Saga
-     hanno la loro zona fissa. */
-  const raster = Boolean(template && template.src);
-  const m = raster ? "cornice" : mode;
+  // le stesse tre modalità valgono per i fiorellini e per le grafiche PNG
+  const m = mode;
   const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode: m, aspect, template });
 
   if (image) {
