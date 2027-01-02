@@ -181,13 +181,13 @@ stile. Di base si parte dalle grafiche Blood Saga; le altre sono opzioni.
 
 | Stile | Post 4:5 | Storia 9:16 |
 | --- | --- | --- |
-| ENHYPEN · Blood Saga | Onda (predefinita), Biglietto | News (predefinita), Info, Update, Promo, Biglietto |
+| ENHYPEN · Blood Saga | Onda crema (predefinita), Onda, Biglietto | News (predefinita), Info, Update, Promo, Biglietto |
 | ENHYPEN · Fiorellini | Fiorellini | Fiorellini |
 | EVAN · Death of Me | Death of Me | Death of Me |
 
 Le grafiche sono PNG in `public/templates/`. Le Blood Saga sono a 2160 px di
 larghezza, il doppio di 1080, quindi anche a 1440 px vengono solo ridotte.
-Quelle EVAN sono a 1080 px: a 1440 lo sfondo viene ingrandito e si ammorbidisce
+Onda crema e quelle EVAN sono a 1080 px: a 1440 lo sfondo viene ingrandito e si ammorbidisce
 un po' (le foto no). Con una versione a 2160 px basta sostituire il file e
 aggiornare `w`, `h` e `media` in `templates.js`.
 Logo, onda e scritte sono già nel disegno;
@@ -198,8 +198,8 @@ altre grafiche hanno già le loro.
 Le tre modalità di **Cornice** valgono per tutte le grafiche, e dentro la
 zona libera si comportano come con i fiorellini:
 
-- *Cornice adattiva*: larga quasi da bordo a bordo, alta quanto la foto o il
-  video, centrata. Non taglia mai; se la foto è troppo alta si stringe.
+- *Cornice adattiva* (predefinita): larga quanto la card meno un piccolo bordo
+  ai lati (48 px su 1080), alta quanto la foto o il video, centrata. Non taglia mai; se la foto è troppo alta si stringe.
 - *Cornice fissa*: stesso riquadro su tutte le card, con 96 px di margine ai
   lati (su 1080) e angoli arrotondati.
 - *A tutto schermo*: tutta la zona libera, da bordo a bordo.

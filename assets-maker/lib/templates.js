@@ -20,6 +20,18 @@ export const FIORELLINI = "fiorellini";
 export const TEMPLATES = [
   // --- post 4:5 ---
   {
+    id: "post-onda-crema",
+    label: "Onda crema",
+    group: "ENHYPEN · Blood Saga",
+    format: "post",
+    src: "templates/post-onda-crema.png",
+    w: 1080,
+    h: 1350,
+    media: [0, 200, 1080, 1195],
+    bg: "#EEEAE4",
+    ink: "#141414",
+  },
+  {
     id: "post-onda",
     label: "Onda",
     group: "ENHYPEN · Blood Saga",

@@ -227,9 +227,9 @@ export async function enItaliaLogo() {
    grafica PNG (tra il logo e le scritte in basso):
      - cornice fissa: riquadro con gli stessi margini ai lati dei fiorellini
        (f.pad, 96 px su 1080) e gli angoli arrotondati, uguale su tutte le card;
-     - cornice adattiva: larga come la zona (quasi da bordo a bordo, come nei
-       fiorellini), alta quanto serve alla foto, centrata; se la foto è troppo
-       alta si stringe invece di tagliarla. La foto non si taglia mai;
+     - cornice adattiva: larga come la zona meno un po' di bordo ai lati,
+       alta quanto serve alla foto, centrata; se la foto è troppo alta si
+       stringe invece di tagliarla. La foto non si taglia mai;
      - a tutto schermo: tutta la zona, da bordo a bordo. Logo e scritte delle
        grafiche sono nel disegno, quindi restano visibili sopra e sotto. */
 export function rasterLayout(f, template, { mode = "cornice", aspect = 1 } = {}) {
@@ -241,8 +241,10 @@ export function rasterLayout(f, template, { mode = "cornice", aspect = 1 } = {})
   if (mode === "pieno") return { ...zone, radius: ownRadius, overlay: false };
 
   if (mode === "adatta") {
-    const left = Math.max(zone.x, f.frame);
-    const right = Math.min(zone.x + zone.w, f.w - f.frame);
+    // un po' di bordo ai lati (48 px su 1080), così la foto non tocca i margini
+    const side = f.pad * 0.5;
+    const left = Math.max(zone.x, side);
+    const right = Math.min(zone.x + zone.w, f.w - side);
     let w = right - left;
     let h = w / aspect;
     if (h > zone.h) {
