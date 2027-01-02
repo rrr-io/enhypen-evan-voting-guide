@@ -92,8 +92,13 @@ export async function composeYouTube(
   const tpl = await drawTemplate(ctx, f, { seed, eyebrow, mode: "cornice", template });
   const box = tpl.media;
 
+  /* Miniatura e titolo restano larghi come sono sempre stati con i
+     fiorellini (888 px su 1080, con i margini ai lati), qualunque grafica
+     si scelga: anche dove la zona libera arriva ai bordi, non la riempiono. */
+  const area = Math.min(box.w, f.w * (888 / 1080));
+
   if (image) {
-    const w = Math.min(box.w, image.width);
+    const w = Math.min(area, image.width);
     const h = (image.height / image.width) * w;
     const x = box.x + (box.w - w) / 2;
 
@@ -106,7 +111,7 @@ export async function composeYouTube(
       let line = "";
       for (const word of title.split(/\s+/)) {
         const next = line ? `${line} ${word}` : word;
-        if (line && ctx.measureText(next).width > box.w) {
+        if (line && ctx.measureText(next).width > area) {
           titleLines.push(line);
           line = word;
         } else line = next;
